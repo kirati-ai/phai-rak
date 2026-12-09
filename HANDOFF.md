@@ -60,7 +60,7 @@
   ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 14 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
   ค้นหา/F3/ตัวกรอง/ซ่อนว่าง/คอลัมน์/ทศนิยม, CSV, treemap เข้า-ออก)
 - ภาพ `shots/rak-treemap.png` (`--treemap`), `shots/rak-menu-find.png` (เมนูค้นหาเปิด)
-- ภาพจริง `shots/rak-project-rust.png`: `phai-rak D:\Project.Rust --picture ... --expand 2 --tick-build`
+- ภาพจริง `shots/rak-hero.png (ภาพเดิม rak-project-rust.png ลบแล้ว)`: `phai-rak D:\Project.Rust --picture ... --expand 2 --tick-build`
   436,806 ไฟล์ 33,098 โฟลเดอร์ 56.7 GB ใน 20 วินาที (debug build, 8 thread) ติ๊ก build ได้ 14 โฟลเดอร์ 27.6 GB (ไม่ได้ลบ)
 - ยังไม่ได้: เปิดหน้าต่างจริงแล้วคลิกด้วยมือ, build แบบ release แล้วจับเวลา, บน Phai OS
 
