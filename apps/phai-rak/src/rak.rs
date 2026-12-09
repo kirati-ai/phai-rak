@@ -23,8 +23,8 @@ const SHOWN: [bool; 8] = [true, true, true, true, true, false, true, true];
 /// boxes). The tick boxes after โฟลเดอร์ (the owner, 2026-12-09: "ช่องติ๊ก เอาไปไว้หลัง column
 /// โฟร์เดอร์"); with that column hidden they go back beside each folder's ▸.
 const COLUMNS: [(&str, &str, i32, bool, bool, bool); 8] = [
-    ("col_size", "ขนาด", 96, true, false, false),
-    ("col_alloc", "บนดิสก์", 96, true, false, false),
+    ("col_size", "ขนาด", 110, true, false, false),
+    ("col_alloc", "บนดิสก์", 110, true, false, false),
     ("col_files", "ไฟล์", 86, true, false, false),
     ("col_dirs", "โฟลเดอร์", 78, true, false, false),
     ("col_tick", "ลบ", 48, false, false, true),
@@ -171,7 +171,9 @@ impl Rak {
             if *right {
                 c = c.right();
             }
-            if *meter {
+            // the share of the parent as a bar behind the column sorted by (บนดิสก์ at first), not
+            // a column of its own (the owner, 2026-12-09: "Bar in size column")
+            if k == by {
                 c = c.meter();
             }
             if *tick {

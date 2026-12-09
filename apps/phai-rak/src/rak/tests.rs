@@ -372,7 +372,7 @@ fn the_bar_says_percent_or_size() {
     let mut r = scanned(&root);
     r.menu("col_percent"); // hidden at first: shown for this test
     r.expand(2);
-    let k = |r: &Rak| r.live().lists[TREE].columns.iter().position(|c| c.meter).unwrap();
+    let k = |r: &Rak| r.live().lists[TREE].columns.iter().position(|c| c.words.contains("โฟลเดอร์แม่")).unwrap();
     let cell = |r: &Rak, name: &str| {
         let l = &r.live().lists[TREE];
         l.rows.iter().find(|x| x.words == name).unwrap().cells[k(r) - 1].clone()
@@ -427,5 +427,22 @@ fn the_choices_are_remembered() {
     assert_eq!((odd.live().theme, odd.decimals, odd.unit, f), (Theme::LIGHT, 2, Unit::Auto, None));
     // tests and pictures keep nothing
     Rak::new().keep_settings();
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The bar is behind the column sorted by, and moves with the sort.
+#[test]
+fn the_bar_behind_the_sorted_column() {
+    let root = place("barcol");
+    file(&root.join("a/x"), 10);
+    let mut r = scanned(&root);
+    let meters = |r: &Rak| r.live().lists[TREE].columns.iter().filter(|c| c.meter).map(|c| c.words.clone()).collect::<Vec<_>>();
+    assert_eq!(meters(&r), ["บนดิสก์"]);
+    r.menu("by_size");
+    assert_eq!(meters(&r), ["ขนาด"]);
+    r.menu("by_files");
+    assert_eq!(meters(&r), ["ไฟล์"]);
+    r.menu("col_files");
+    assert!(meters(&r).is_empty(), "its column hidden: no bar");
     let _ = fs::remove_dir_all(&root);
 }
