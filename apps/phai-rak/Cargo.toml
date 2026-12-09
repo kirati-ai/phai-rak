@@ -7,6 +7,11 @@ publish.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[package.metadata.phai]
+# The program's icon (art/phai-rak.svg, made into the .ico by `phai-icon ico`), as Explorer, the
+# taskbar and the window's corner show it; build.rs (Phai Studio's) puts it in the program.
+icon = "art/phai-rak.ico"
+
 [dependencies]
 phai-rak-core = { path = "../../crates/phai-rak-core" }
 # The window: a Phai Studio form for Phai OS (platform = "phai"), run as a window of its own on

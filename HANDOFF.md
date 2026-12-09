@@ -46,9 +46,13 @@
 - คอลัมน์ % ของโฟลเดอร์แม่ ซ่อนไว้ตั้งแต่แรก (เจ้านาย: "กี่ % ของ folder แม่ ไม่เอาได้ไหม") เปิดคืนได้ที่ มุมมอง; ini เก็บ `columns` (ที่แสดง) แทน `hidden_columns`
 - คำในรายการเล็กลง (`font_size = 9` ของ list = 12 px) ขนาดไม่หนา (เจ้านาย: "ลด font size ลงอีก และ ไม่ต้อง bold")
 
+- ไอคอน (เจ้านายเลือกแบบ "treemap ไผ่"): `apps/phai-rak/art/phai-rak.svg` treemap สีตามหน่วย (ส้มแดง อำพัน เขียว) ช่องใหญ่สุดมีลำไผ่;
+  .ico ทำด้วย `phai-icon ico` ของ Studio (แก้ SVG แล้วสั่งซ้ำ), ฝังด้วย build.rs ของ Studio (`[package.metadata.phai] icon`), `shots/rak-icon.png`
+- ช่วยเหลือ > เกี่ยวกับ: หน้าต่างบอกชื่อ รุ่น ผู้สร้าง เว็บไซต์ สัญญาอนุญาต แบบ About ของ Phai Studio (เจ้านาย: "about us ใช้ ของ phai studio ได้เลย") ปุ่ม เว็บไซต์ เปิด phai-studio.monrak.net
+
 ## ทดสอบแล้ว
 - `cargo test` : core 5 ข้อ (ต้นไม้ ผลรวม build folder path ยาวเกิน 260 ชื่อไทย junction ย้อนกลับ 2,000 โฟลเดอร์ หยุดกลางทาง
-  ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 13 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
+  ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 14 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
   ค้นหา/F3/ตัวกรอง/ซ่อนว่าง/คอลัมน์/ทศนิยม, CSV, treemap เข้า-ออก)
 - ภาพ `shots/rak-treemap.png` (`--treemap`), `shots/rak-menu-find.png` (เมนูค้นหาเปิด)
 - ภาพจริง `shots/rak-project-rust.png`: `phai-rak D:\Project.Rust --picture ... --expand 2 --tick-build`

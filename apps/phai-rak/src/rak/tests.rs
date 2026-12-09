@@ -464,3 +464,16 @@ fn a_longer_bar_is_a_larger_folder() {
     assert!((bar("other") + bar("big") - 1.0).abs() < 0.05);
     let _ = fs::remove_dir_all(&root);
 }
+
+/// ช่วยเหลือ > เกี่ยวกับ: the name, the version, who makes it and the terms, as Phai Studio's About.
+#[test]
+fn about_says_who_and_what() {
+    let mut r = Rak::new();
+    r.menu("about");
+    let d = r.live().dialog.clone().expect("a dialog");
+    assert!(d.title.contains("รากไผ่"));
+    for w in [env!("CARGO_PKG_VERSION"), "Monrak Net", "phai-studio.monrak.net", "MIT"] {
+        assert!(d.message.contains(w), "{w}: {}", d.message);
+    }
+    assert_eq!(d.buttons.iter().map(|b| b.0.as_str()).collect::<Vec<_>>(), ["about_site", "ok"]);
+}

@@ -1046,6 +1046,29 @@ impl Rak {
         }
     }
 
+    /// ช่วยเหลือ > เกี่ยวกับ: what รากไผ่ is, its version, and Phai Studio's own About's words -
+    /// who makes it, its website, the terms (the owner, 2026-12-09: "about us ใช้ ของ phai studio
+    /// ได้เลย"); a button to the website.
+    pub fn about(&mut self) {
+        let message = format!(
+            "รากไผ่ (Rak Phai) รุ่น {}
+ดูว่าพื้นที่ดิสก์หายไปไหน แล้วติ๊กลบโฟลเดอร์ที่ไม่ใช้
+
+สร้างด้วย Phai Studio · phai-studio.monrak.net
+Copyright (c) 2026 Monrak Net (Kirati Kittikhun)
+รากไผ่ใช้ได้ฟรีทุกงาน สัญญาอนุญาต MIT
+ไผ่ดิจิทัล ให้เป็นวิทยาทาน",
+            env!("CARGO_PKG_VERSION")
+        );
+        self.live.dialog = Some(Dialog {
+            title: "เกี่ยวกับรากไผ่".into(),
+            message,
+            buttons: vec![("about_site".into(), "เว็บไซต์".into()), ("ok".into(), "ตกลง".into())],
+            cancel: Some(1),
+            ..Dialog::default()
+        });
+    }
+
     fn ask_folder(&mut self) {
         let now = self.root().map(|p| p.display().to_string()).unwrap_or_default();
         self.live.dialog = Some(Dialog {
@@ -1148,7 +1171,7 @@ impl Rak {
             "collapse_all" => self.expand(1),
             "up" => self.to_parent(),
             "help" => self.say("ติ๊กช่องในคอลัมน์ ลบ แล้วกด ลบที่ติ๊กไว้ · เว้นวรรค ติ๊ก · ← → พับ/กาง · Backspace ไปโฟลเดอร์แม่ · F5 สแกนใหม่ · Esc หยุด · Ctrl+B ติ๊กโฟลเดอร์ build"),
-            "about" => self.say("รากไผ่: ดูว่าพื้นที่ดิสก์หายไปไหน แล้วลบโฟลเดอร์ที่ไม่ใช้ · ไผ่ดิจิทัล ให้เป็นวิทยาทาน"),
+            "about" => self.about(),
             _ => {}
         }
     }
@@ -1265,6 +1288,16 @@ impl Program for Rak {
                 }
             }
             "delete_ok" => self.delete_ticked(),
+            "about_site" => {
+                const SITE: &str = "https://phai-studio.monrak.net";
+                #[cfg(windows)]
+                let r = std::process::Command::new("explorer.exe").arg(SITE).spawn();
+                #[cfg(not(windows))]
+                let r = std::process::Command::new("xdg-open").arg(SITE).spawn();
+                if let Err(e) = r {
+                    self.say(&format!("เปิด {SITE} ไม่ได้: {e}"));
+                }
+            }
             "find_ok" => {
                 self.search = d.input.map(|e| e.text.trim().to_string()).unwrap_or_default();
                 self.found = 0;
