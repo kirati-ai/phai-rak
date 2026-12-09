@@ -19,7 +19,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let after = |flag: &str| args.iter().position(|a| a == flag).and_then(|i| args.get(i + 1).cloned());
     let has = |flag: &str| args.iter().any(|a| a == flag);
-    let valued = ["--picture", "--scale", "--click", "--expand"];
+    let valued = ["--picture", "--scale", "--click", "--expand", "--menu"];
     let folder = args.iter().enumerate().find(|(i, a)| !a.starts_with("--") && !(*i > 0 && valued.contains(&args[i - 1].as_str()))).map(|(_, a)| PathBuf::from(a));
     let clicks: Vec<(i32, i32)> = args.windows(2).filter(|w| w[0] == "--click").filter_map(|w| w[1].split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))).collect();
     phai_surface::desktop::follow();
@@ -48,6 +48,10 @@ fn main() {
         }
         if has("--bar-size") {
             phai_app::Program::menu(&mut r, "bar_size");
+        }
+        // `--menu ID` (any number): menu items chosen before the picture, e.g. theme_dark
+        for id in args.windows(2).filter(|w| w[0] == "--menu").map(|w| w[1].clone()) {
+            phai_app::Program::menu(&mut r, &id);
         }
         if has("--treemap") {
             r.show_map(true);

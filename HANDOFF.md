@@ -52,6 +52,9 @@
   .ico ทำด้วย `phai-icon ico` ของ Studio (แก้ SVG แล้วสั่งซ้ำ), ฝังด้วย build.rs ของ Studio (`[package.metadata.phai] icon`), `shots/rak-icon.png`
 - ช่วยเหลือ > เกี่ยวกับ: หน้าต่างบอกชื่อ รุ่น ผู้สร้าง เว็บไซต์ สัญญาอนุญาต แบบ About ของ Phai Studio (เจ้านาย: "about us ใช้ ของ phai studio ได้เลย") ปุ่ม เว็บไซต์ เปิด phai-studio.monrak.net
 
+- รูปใน README (เจ้านาย: "รูปไม่สวย เปลี่ยนรูปใหม่"): ธีมมืด ขนาด 1.5 เท่า ติ๊ก build ไว้ ถ่ายด้วย `phai-rak D:\Project.Rust --picture OUT.png --menu theme_dark --tick-build --expand 2 --scale 1.5`
+  (`--menu ID` ใหม่: เลือกเมนูใดก็ได้ก่อนถ่าย ใส่กี่ครั้งก็ได้); PNG ของ phai-app ไม่บีบอัด (6.9 MB) จึงบีบด้วย zlib ก่อนเก็บ (~160 KB)
+
 ## ทดสอบแล้ว
 - `cargo test` : core 5 ข้อ (ต้นไม้ ผลรวม build folder path ยาวเกิน 260 ชื่อไทย junction ย้อนกลับ 2,000 โฟลเดอร์ หยุดกลางทาง
   ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 14 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
