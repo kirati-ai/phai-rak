@@ -1,0 +1,6 @@
+name=รากไผ่
+publisher=Monrak Net
+desktop=1
+include=
+all_users=0
+file_types=

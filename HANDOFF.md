@@ -59,6 +59,14 @@
   (`--menu ID` เลือกเมนูก่อนถ่าย ใส่กี่ครั้งก็ได้); PNG ของ phai-app ไม่บีบอัด (6.9 MB) จึงบีบด้วย zlib ก่อนเก็บ;
   รูปเก่าที่เห็น D:\Project.Rust ลบออกจากทุก commit แล้ว
 
+- ตัวติดตั้ง (เจ้านาย: "ทำตัวติดตั้งไว้ใน github ด้วยน่าจะดี"): ทำด้วย Publish ของ Studio
+  (`phai-studio.exe apps\phai-rak\srcak.phf --publishtest` จาก phai-studio รุ่น release ที่มี phai-setup.exe ข้างกัน;
+  ค่าอยู่ใน `apps/phai-rak/phai-publish.txt`) ออกที่ `apps/phai-rak/publish/` (ไม่เก็บใน git);
+  GitHub Release v0.1.0: `PhaiRak-0.1.0-setup.exe` (7.3 MB) และ `PhaiRak-0.1.0-portable.exe` (4.3 MB) ตั้งชื่อเป็นอังกฤษเพราะชื่อไทยใน asset เพี้ยน;
+  ลองแล้วในเครื่องนี้: `/S /D=... /NOSHORTCUTS /NOREG` ติดตั้งได้ ตัวที่ติดตั้งเปิดและสแกนได้ `uninstall.exe /uninstall /S` ลบออกหมด;
+  ในไฟล์ exe ไม่มีชื่อผู้ใช้ของเครื่อง มีแต่ path ของซอร์ส D:\Project.Rust (แบบเดียวกับที่ repo เปิดอยู่แล้ว);
+  ยังไม่ได้ลงลายเซ็นดิจิทัล (SmartScreen เตือน) รุ่นถัดไป: ขึ้นเลขรุ่นใน Cargo.toml แล้ว Publish ใหม่
+
 ## ทดสอบแล้ว
 - `cargo test` : core 5 ข้อ (ต้นไม้ ผลรวม build folder path ยาวเกิน 260 ชื่อไทย junction ย้อนกลับ 2,000 โฟลเดอร์ หยุดกลางทาง
   ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 14 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,

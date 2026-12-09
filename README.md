@@ -38,6 +38,19 @@
   <img src="shots/rak-menu-find.png" width="49%" alt="เมนูค้นหาและตัวกรอง">
 </p>
 
+## ดาวน์โหลด
+
+<p align="center">
+  <a href="https://github.com/kirati-ai/phai-rak/releases/latest"><b>⬇️ ดาวน์โหลดรากไผ่ สำหรับ Windows</b></a>
+</p>
+
+| ไฟล์ | สำหรับ |
+|---|---|
+| `PhaiRak-0.1.0-setup.exe` | ตัวติดตั้ง ไม่ต้องใช้สิทธิ์ผู้ดูแลระบบ มีทางลัดใน Start menu ถอนการติดตั้งได้จาก Settings > Apps |
+| `PhaiRak-0.1.0-portable.exe` | ไฟล์เดียว ไม่ต้องติดตั้ง ดับเบิลคลิกแล้วใช้ได้เลย |
+
+Windows 10 / 11 (64 บิต) · ถ้า Windows ขึ้น "Windows protected your PC" ให้กด **More info** แล้ว **Run anyway** (โปรแกรมยังไม่ได้ลงลายเซ็นดิจิทัล)
+
 ## ใช้งาน
 
 ```
@@ -109,6 +122,8 @@ and it is written in Rust, its window designed in [Phai Studio](https://phai-stu
 - Sizes and bars coloured by unit (GB, MB, KB), treemap view, find, filters, CSV export
 - Fast multi-threaded scan, about 120 bytes per folder; links and junctions are never followed or deleted
 - Remembers your theme, sort, units, columns, filters and last folder
+
+Download: [Releases](https://github.com/kirati-ai/phai-rak/releases/latest) (a setup, or one portable .exe; Windows 10/11, 64-bit).
 
 Build: clone `phai-rak`, `phai-studio` and `phai-os` side by side, then `cargo build --release` in `phai-rak`.
 
