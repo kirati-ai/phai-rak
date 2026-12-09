@@ -109,7 +109,7 @@ anchor = "left top right"
 kind = "list"
 id = "tree"
 text = "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน"
-bounds = [0, 34, 1100, 618]
+bounds = [0, 34, 1100, 636]
 anchor = "all"
 
 # The same folders as tiles, each as large as its share (มุมมอง > แสดงเป็น treemap): a click
@@ -118,24 +118,32 @@ anchor = "all"
 kind = "panel"
 id = "map"
 class = "treemap"
-bounds = [0, 34, 1100, 618]
+bounds = [0, 34, 1100, 636]
 anchor = "all"
 
-# The foot: what รากไผ่ says (the disk's free room, how far the scan is), what is ticked and the
-# button that deletes it.
+# The foot, under a thin line: what รากไผ่ says (the folder chosen: where it is, how large;
+# while scanning, how far), what can be cleaned or what is ticked, and its button.
+[[control]]
+kind = "panel"
+id = "foot_line"
+class = "line"
+bounds = [0, 670, 1100, 1]
+anchor = "left bottom right"
+
 [[control]]
 kind = "label"
 id = "status"
 class = "dim"
-font_size = 9
-bounds = [12, 662, 560, 26]
+font_size = 8
+bounds = [12, 675, 600, 22]
 anchor = "left bottom right"
 
 [[control]]
 kind = "label"
 id = "ticked"
 class = "right"
-bounds = [580, 662, 330, 26]
+font_size = 8
+bounds = [620, 675, 330, 22]
 anchor = "right bottom"
 
 [[control]]
@@ -144,6 +152,18 @@ id = "delete_button"
 text = "ลบที่ติ๊กไว้"
 class = "primary"
 image = "delete"
-bounds = [920, 658, 168, 34]
+font_size = 8
+bounds = [958, 673, 134, 26]
 anchor = "right bottom"
 on_click = "delete_clicked"
+
+# Shown when nothing is ticked and the scan found build folders: ticks them all at once.
+[[control]]
+kind = "button"
+id = "suggest_button"
+text = "ติ๊กให้"
+image = "ok"
+font_size = 8
+bounds = [958, 673, 134, 26]
+anchor = "right bottom"
+on_click = "suggest_clicked"

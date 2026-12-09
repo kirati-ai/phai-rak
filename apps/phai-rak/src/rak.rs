@@ -81,11 +81,17 @@ pub struct Rak {
     pub map: bool,
     pub map_root: u32,
     last_map_click: Option<(String, Instant)>,
+    /// The build folders the scan found, how many and how much room (worked out once it ends;
+    /// none again after a new scan or a delete).
+    cleanable: Option<(usize, u64)>,
 }
 
 impl RakEvents for Rak {
     fn delete_clicked(&mut self, _: &Control) {
         self.ask_delete();
+    }
+    fn suggest_clicked(&mut self, _: &Control) {
+        self.tick_build();
     }
 }
 
@@ -124,6 +130,7 @@ impl Rak {
             map: false,
             map_root: 0,
             last_map_click: None,
+            cleanable: None,
         };
         r.live.lists.entry(TREE.into()).or_default().view = View::Details;
         r.live.hidden.insert(MAP.into());
@@ -196,6 +203,7 @@ impl Rak {
         self.ticked.clear();
         self.failed.clear();
         self.freed = 0;
+        self.cleanable = None;
         self.shown = (u64::MAX, false);
         if let Some(l) = self.live.lists.get_mut(TREE) {
             l.chosen = Some(0);
@@ -385,12 +393,29 @@ impl Rak {
     /// The foot's right: what is ticked; the button only when some.
     fn say_ticked(&mut self) {
         let (n, room) = self.ticked_sum();
+        self.live.hidden.insert("suggest_button".into());
         if self.deleting.is_some() {
             self.live.set_text("ticked", "กำลังลบ…".to_string());
             self.live.hidden.insert("delete_button".into());
         } else if n == 0 {
-            self.live.set_text("ticked", "ติ๊กช่องหน้าโฟลเดอร์ที่จะลบ".to_string());
+            // once the scan has ended: what can be cleaned, and a button that ticks it (the owner,
+            // 2026-12-09: "มันไม่ได้ช่วยอะไรเลย โหลดเสร็จ ก็ยุอย่างนั้น")
+            let ended = self.scan.as_ref().is_some_and(|s| s.ended().is_some() && !s.stopped());
+            if ended && self.cleanable.is_none() {
+                let t = self.scan.as_ref().unwrap().tree();
+                let found = t.build_folders();
+                let room = found.iter().map(|&k| t.nodes[k as usize].alloc).sum();
+                drop(t);
+                self.cleanable = Some((found.len(), room));
+            }
             self.live.hidden.insert("delete_button".into());
+            match self.cleanable.filter(|c| ended && c.0 > 0) {
+                Some((k, room)) => {
+                    self.live.set_text("ticked", format!("พบ build ที่ล้างได้ {} โฟลเดอร์ · {}", core::thousands(k as u64), core::size_text(room, Unit::Auto)));
+                    self.live.hidden.remove("suggest_button");
+                }
+                None => self.live.set_text("ticked", "ติ๊กช่องในคอลัมน์ ลบ ของโฟลเดอร์ที่จะลบ".to_string()),
+            }
         } else {
             self.live.set_text("ticked", format!("ติ๊กไว้ {} โฟลเดอร์ · {}", core::thousands(n as u64), core::size_text(room, Unit::Auto)));
             self.live.hidden.remove("delete_button");
@@ -399,6 +424,9 @@ impl Rak {
 
     /// The foot's words: how far the scan is, the disk's free room.
     fn say_status(&mut self) {
+        if self.say_chosen() {
+            return;
+        }
         let Some(scan) = &self.scan else { return };
         let (root, files, dirs, errors) = {
             let t = scan.tree();
@@ -418,6 +446,50 @@ impl Rak {
         let at = if self.map { format!(" · treemap ของ {} (ดับเบิลคลิกเข้าไป, Backspace ออก)", scan.tree().path(self.map_root).display()) } else { String::new() };
         let s = format!("{state} · {} ไฟล์ {} โฟลเดอร์{bad}{space}{freed}{filter}{at}", core::thousands(files), core::thousands(dirs));
         self.say(&s);
+    }
+
+    /// Once the scan has ended, the foot tells of the folder chosen: where it is, how large, its
+    /// share, what is in it, when it last changed, and what can be done with it. False: nothing
+    /// to tell (still scanning, nothing chosen, the treemap shown).
+    fn say_chosen(&mut self) -> bool {
+        let Some(scan) = &self.scan else { return false };
+        if self.map || scan.ended().is_none() && !scan.stopped() {
+            return false;
+        }
+        let Some(&line) = self.chosen_row().and_then(|i| self.lines.get(i)) else { return false };
+        let (u, dec) = (self.unit, self.decimals);
+        let t = scan.tree();
+        let s = match line {
+            Line::Dir(id) => {
+                let n = &t.nodes[id as usize];
+                let share = if n.parent == NONE { String::new() } else { format!(" · {} ของโฟลเดอร์แม่", core::percent_text_d(n.value(self.measure), t.nodes[n.parent as usize].value(self.measure), dec)) };
+                let what = if n.is(BUILD) {
+                    " · build: ลบได้ สร้างใหม่ได้ (Space ติ๊ก)"
+                } else if n.is(LINK) {
+                    " · ลิงก์: ไม่ได้ตามเข้าไป ไม่นับ ลบไม่ได้จากที่นี่"
+                } else if n.is(DENIED) {
+                    " · อ่านไม่ได้ทั้งหมด (สิทธิ์ไม่พอ)"
+                } else {
+                    ""
+                };
+                format!(
+                    "{} · {} (บนดิสก์ {}){share} · {} ไฟล์ {} โฟลเดอร์ · แก้ไข {}{what}",
+                    t.path(id).display(),
+                    core::size_text_d(n.size, u, dec),
+                    core::size_text_d(n.alloc, u, dec),
+                    core::thousands(n.files),
+                    core::thousands(n.dirs),
+                    core::date_text(n.modified, self.offset)
+                )
+            }
+            Line::Files(id) => {
+                let n = &t.nodes[id as usize];
+                format!("ไฟล์ที่อยู่ใน {} เอง (ไม่นับโฟลเดอร์ย่อย) · {} ไฟล์ · {}", t.path(id).display(), core::thousands(n.own_files), core::size_text_d(n.own_size, u, dec))
+            }
+        };
+        drop(t);
+        self.say(&s);
+        true
     }
 
     /// Asks before deleting what is ticked (for good: it says so, and how much).
@@ -498,6 +570,7 @@ impl Rak {
                 Ok(Gone::One(id, path, r)) => gone.push((id, path, r)),
                 Ok(Gone::Done) | Err(mpsc::TryRecvError::Disconnected) => {
                     done = true;
+                    self.cleanable = None;
                     break;
                 }
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -523,6 +596,11 @@ impl Rak {
             self.deleting = None;
         }
         self.fill();
+        if done {
+            let room = core::size_text(self.freed, Unit::Auto);
+            let left = self.scan.as_ref().and_then(|s| core::disk_space(&s.tree().root)).map(|(free, _)| format!(" · ดิสก์ว่าง {}", core::size_text(free, Unit::Auto))).unwrap_or_default();
+            self.say(&format!("ลบเสร็จ · ลบไปแล้ว {room}{left}"));
+        }
         if done && !self.failed.is_empty() {
             let list: Vec<String> = self.failed.iter().take(6).map(|(p, e)| format!("{}: {e}", p.display())).collect();
             let words = format!("{} โฟลเดอร์ลบไม่ได้ (มีโปรแกรมเปิดใช้อยู่ หรือไม่มีสิทธิ์)\n\n{}", self.failed.len(), list.join("\n"));
@@ -788,6 +866,7 @@ impl Rak {
             l.click(i, false, false);
             phai_surface::list::keep_chosen_in_view(r, l);
         }
+        self.say_chosen();
     }
 
     /// The row of the chosen row's folder above chosen.
@@ -875,6 +954,12 @@ impl Program for Rak {
 
     fn clicked(&mut self, c: &Control<'static>) {
         crate::rak_ui::clicked(self, c);
+    }
+
+    fn chose(&mut self, id: &str, _index: usize) {
+        if id == TREE {
+            self.say_chosen();
+        }
     }
 
     /// The drives are this machine's; the view's choices marked.

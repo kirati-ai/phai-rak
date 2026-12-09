@@ -28,9 +28,16 @@
   panel `map` ของ Studio, คลิกเลือก บอกที่อยู่ท้ายจอ คลิกซ้ำใน 0.5 วินาทีเข้าไป Backspace ออก)
 - Studio โตเพื่อรากไผ่ (phai-studio): `Row::depth/fold/check`, `ListHit::Fold/Check`, `Column::meter`, panel class `treemap`
 
+- แถบล่าง (เจ้านาย 2026-12-09: "status bar มัน font size ใหญ่เกินไป และมีขีดเส้น ข้างบนได้ ... มันไม่ได้ช่วยอะไรเลย โหลดเสร็จ ก็ยุอย่างนั้น"):
+  ตัวหนังสือ 8pt มีเส้น `foot_line` (panel class line) อยู่ข้างบน; สแกนเสร็จแล้วบอก "พบ build ที่ล้างได้ N โฟลเดอร์ · X GB" พร้อมปุ่ม "ติ๊กให้";
+  เลือกโฟลเดอร์ไหน ด้านซ้ายบอกที่อยู่เต็ม ขนาด ส่วนของโฟลเดอร์แม่ จำนวน วันแก้ไข และว่าเป็น build/ลิงก์/อ่านไม่ได้ (`Program::chose`); ลบเสร็จบอกที่ได้คืนและที่ว่างของดิสก์
+- เมนูช้าตอนเลื่อนเมาส์ไปชี้ (เจ้านาย: "เอาเม้าชี้ menu bar ต้องรออีกสักถึง"): phai-app เปิดเมนูทันทีอยู่แล้ว ที่ช้าคือ build แบบ debug ของ phai-surface:
+  เปิดเมนูมุมมองวาดเฟรมละ 194 ms (release 16 ms) แก้ด้วย `[profile.dev.package."*"] opt-level = 2` เหลือ 27 ms; วัดซ้ำด้วย
+  `cargo test -p phai-rak frame_time -- --ignored --nocapture` (dev-dependency phai-display เพื่อวาดแบบหน้าต่างจริง)
+
 ## ทดสอบแล้ว
 - `cargo test` : core 5 ข้อ (ต้นไม้ ผลรวม build folder path ยาวเกิน 260 ชื่อไทย junction ย้อนกลับ 2,000 โฟลเดอร์ หยุดกลางทาง
-  ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 8 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
+  ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 9 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
   ค้นหา/F3/ตัวกรอง/ซ่อนว่าง/คอลัมน์/ทศนิยม, CSV, treemap เข้า-ออก)
 - ภาพ `shots/rak-treemap.png` (`--treemap`), `shots/rak-menu-find.png` (เมนูค้นหาเปิด)
 - ภาพจริง `shots/rak-project-rust.png`: `phai-rak D:\Project.Rust --picture ... --expand 2 --tick-build`

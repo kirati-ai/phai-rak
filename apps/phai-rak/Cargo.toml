@@ -17,3 +17,6 @@ phai-surface = { path = "../../../phai-studio/crates/phai-surface" }
 [[bin]]
 name = "phai-rak"
 path = "src/main.rs"
+
+[dev-dependencies]
+phai-display = { path = "../../../phai-os/crates/phai-display" }

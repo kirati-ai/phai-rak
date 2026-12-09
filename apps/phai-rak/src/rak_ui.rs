@@ -13,11 +13,13 @@ pub static FORM: Form = Form {
     size: [1100, 700],
     controls: &[
         Control { kind: Kind::Panel, id: "menubar", text: "file | ไฟล์\ndrive | ไดรฟ์\ndelete | ลบ\nfind | ค้นหา\nview | มุมมอง\nhelp | ช่วยเหลือ\n", bounds: [0, 0, 1100, 32], anchor: 7, class: "menubar", image: "", font_size: 0, bold: false, on_click: "" },
-        Control { kind: Kind::List, id: "tree", text: "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน", bounds: [0, 34, 1100, 618], anchor: 15, class: "", image: "", font_size: 0, bold: false, on_click: "" },
-        Control { kind: Kind::Panel, id: "map", text: "", bounds: [0, 34, 1100, 618], anchor: 15, class: "treemap", image: "", font_size: 0, bold: false, on_click: "" },
-        Control { kind: Kind::Label, id: "status", text: "", bounds: [12, 662, 560, 26], anchor: 13, class: "dim", image: "", font_size: 9, bold: false, on_click: "" },
-        Control { kind: Kind::Label, id: "ticked", text: "", bounds: [580, 662, 330, 26], anchor: 12, class: "right", image: "", font_size: 0, bold: false, on_click: "" },
-        Control { kind: Kind::Button, id: "delete_button", text: "ลบที่ติ๊กไว้", bounds: [920, 658, 168, 34], anchor: 12, class: "primary", image: "delete", font_size: 0, bold: false, on_click: "delete_clicked" },
+        Control { kind: Kind::List, id: "tree", text: "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน", bounds: [0, 34, 1100, 636], anchor: 15, class: "", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::Panel, id: "map", text: "", bounds: [0, 34, 1100, 636], anchor: 15, class: "treemap", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::Panel, id: "foot_line", text: "", bounds: [0, 670, 1100, 1], anchor: 13, class: "line", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::Label, id: "status", text: "", bounds: [12, 675, 600, 22], anchor: 13, class: "dim", image: "", font_size: 8, bold: false, on_click: "" },
+        Control { kind: Kind::Label, id: "ticked", text: "", bounds: [620, 675, 330, 22], anchor: 12, class: "right", image: "", font_size: 8, bold: false, on_click: "" },
+        Control { kind: Kind::Button, id: "delete_button", text: "ลบที่ติ๊กไว้", bounds: [958, 673, 134, 26], anchor: 12, class: "primary", image: "delete", font_size: 8, bold: false, on_click: "delete_clicked" },
+        Control { kind: Kind::Button, id: "suggest_button", text: "ติ๊กให้", bounds: [958, 673, 134, 26], anchor: 12, class: "", image: "ok", font_size: 8, bold: false, on_click: "suggest_clicked" },
     ],
 };
 
@@ -224,12 +226,16 @@ pub trait RakEvents {
     fn delete_clicked(&mut self, sender: &Control) {
         let _ = sender;
     }
+    fn suggest_clicked(&mut self, sender: &Control) {
+        let _ = sender;
+    }
 }
 
 /// Calls the method of the control clicked (from `FORM.hit`).
 pub fn clicked<E: RakEvents + ?Sized>(events: &mut E, c: &Control) {
     match c.on_click {
         "delete_clicked" => events.delete_clicked(c),
+        "suggest_clicked" => events.suggest_clicked(c),
         _ => {}
     }
 }

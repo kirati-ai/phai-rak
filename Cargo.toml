@@ -16,3 +16,8 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+
+# Studio's crates drawn fast even in a debug build (a debug phai-surface takes ~0.2 s a frame with a menu open:
+# the owner, 2026-12-09, "เอาเม้าชี้ menu bar ต้องรออีกสักถึง"); รากไผ่'s own code stays debuggable.
+[profile.dev.package."*"]
+opt-level = 2

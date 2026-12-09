@@ -300,3 +300,64 @@ fn the_tick_column_after_folders() {
     assert_eq!(r.live().lists[TREE].rows[a].check, Some(true), "still ticked");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// Once the scan ends the foot helps: what can be cleaned with a button that ticks it, and the
+/// folder chosen told whole (where, how large, its share, what it is).
+#[test]
+fn the_foot_helps_once_the_scan_ends() {
+    let root = place("foot");
+    file(&root.join("app/Cargo.toml"), 10);
+    file(&root.join("app/target/x"), 50_000);
+    file(&root.join("photos/a.jpg"), 9_000);
+    let mut r = scanned(&root);
+    assert!(!r.live().hidden.contains("suggest_button"), "the button is there");
+    assert!(r.live().hidden.contains("delete_button"));
+    let words = r.live().text.get("ticked").cloned().unwrap_or_default();
+    assert!(words.contains("ล้างได้ 1 โฟลเดอร์"), "{words}");
+    let suggest = FORM.controls.iter().find(|c| c.id == "suggest_button").unwrap();
+    r.clicked(suggest);
+    assert_eq!(r.ticked.len(), 1);
+    assert!(r.live().hidden.contains("suggest_button") && !r.live().hidden.contains("delete_button"), "ticked: now the delete button");
+    r.menu("untick_all");
+    assert!(!r.live().hidden.contains("suggest_button"), "back");
+    r.expand(2);
+    let i = row_of(&r, "photos");
+    r.live_mut().lists.get_mut(TREE).unwrap().chosen = Some(i);
+    r.chose(TREE, i);
+    assert!(r.said.contains("photos") && r.said.contains("ของโฟลเดอร์แม่") && r.said.contains("1 ไฟล์"), "{}", r.said);
+    let i = row_of(&r, "target");
+    r.live_mut().lists.get_mut(TREE).unwrap().chosen = Some(i);
+    r.chose(TREE, i);
+    assert!(r.said.contains("build: ลบได้"), "{}", r.said);
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+#[ignore]
+fn frame_time() {
+    let mut r = Rak::new();
+    r.scan(Path::new(r"D:\Project.Rust\phai-studio"));
+    while r.scan.as_ref().unwrap().ended().is_none() {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    r.tick();
+    r.expand(2);
+    let mut c = phai_display::canvas::Canvas::new(1100, 700);
+    let mut look = phai_app::new_look();
+    let mut time = |r: &mut Rak, what: &str| {
+        phai_app::render(&mut c, &mut look, r, None);
+        let a = Instant::now();
+        for _ in 0..5 {
+            phai_app::render(&mut c, &mut look, r, None);
+        }
+        eprintln!("{what}: {:?} a frame", a.elapsed() / 5);
+    };
+    time(&mut r, "all");
+    r.live_mut().menu = phai_app::Program::menu_named(&r, "view").map(|items| phai_surface::Menu::from_bar(items, "view", Rect::new(220, 0, 60, 32)));
+    time(&mut r, "view menu open");
+    r.live_mut().menu = None;
+    for id in ["tree", "menubar", "status", "ticked", "delete_button", "suggest_button", "foot_line"] {
+        r.live_mut().hidden.insert(id.into());
+        time(&mut r, &format!("without {id} too"));
+    }
+}
