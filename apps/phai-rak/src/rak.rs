@@ -15,6 +15,10 @@ use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem,
 
 pub const TREE: &str = "tree";
 pub const MAP: &str = "map";
+/// The columns shown at first: all but the share of the parent (the owner, 2026-12-09: "กี่ %
+/// ของ folder แม่ ไม่เอาได้ไหม"); มุมมอง brings it back.
+const SHOWN: [bool; 8] = [true, true, true, true, true, false, true, true];
+
 /// The columns after the name, in their order: (menu id, header, width, right, meter, tick
 /// boxes). The tick boxes after โฟลเดอร์ (the owner, 2026-12-09: "ช่องติ๊ก เอาไปไว้หลัง column
 /// โฟร์เดอร์"); with that column hidden they go back beside each folder's ▸.
@@ -127,7 +131,7 @@ impl Rak {
             said: String::new(),
             area: Rect::new(0, 0, FORM.size[0], FORM.size[1]),
             decimals: 1,
-            cols: [true; 8],
+            cols: SHOWN,
             hide_empty: false,
             min_size: None,
             search: String::new(),
@@ -228,9 +232,9 @@ impl Rak {
             Unit::Mb => "mb",
             Unit::Kb => "kb",
         };
-        let cols: Vec<&str> = COLUMNS.iter().zip(self.cols).filter(|(_, on)| !on).map(|(c, _)| c.0).collect();
+        let cols: Vec<&str> = COLUMNS.iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c.0).collect();
         let mut out = format!(
-            "# รากไผ่: ค่าที่เลือกไว้ (เขียนเองทุกครั้งที่เปลี่ยน)\ntheme = {}\nmeasure = {measure}\nunit = {unit}\ndecimals = {}\nbar = {}\nhide_empty = {}\nmin_size = {}\nhidden_columns = {}\n",
+            "# รากไผ่: ค่าที่เลือกไว้ (เขียนเองทุกครั้งที่เปลี่ยน)\ntheme = {}\nmeasure = {measure}\nunit = {unit}\ndecimals = {}\nbar = {}\nhide_empty = {}\nmin_size = {}\ncolumns = {}\n",
             self.live.theme.name,
             self.decimals,
             if self.bar_size { "size" } else { "percent" },
@@ -278,9 +282,11 @@ impl Rak {
                 "bar" => self.bar_size = v == "size",
                 "hide_empty" => self.hide_empty = v == "true",
                 "min_size" => self.min_size = v.parse::<u64>().ok().filter(|&m| m > 0),
-                "hidden_columns" => {
+                // the columns shown (a file of 2026-12-09 kept the hidden ones: not read, the
+                // columns start as SHOWN)
+                "columns" => {
                     for (k, c) in COLUMNS.iter().enumerate() {
-                        self.cols[k] = !v.split(',').any(|x| x.trim() == c.0);
+                        self.cols[k] = v.split(',').any(|x| x.trim() == c.0);
                     }
                 }
                 "folder" => folder = Some(PathBuf::from(v)).filter(|p| p.is_dir()),

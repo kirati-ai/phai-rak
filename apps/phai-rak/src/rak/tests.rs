@@ -168,6 +168,7 @@ fn find_filter_columns_and_decimals() {
     file(&root.join("c/tiny"), 1);
     fs::create_dir_all(root.join("empty")).unwrap();
     let mut r = scanned(&root);
+    r.menu("col_percent"); // hidden at first: shown for this test
     r.search = "NODE_mod".into();
     r.find_next();
     let l = &r.live().lists[TREE];
@@ -369,6 +370,7 @@ fn the_bar_says_percent_or_size() {
     file(&root.join("a/x"), 300_000);
     file(&root.join("b/y"), 100_000);
     let mut r = scanned(&root);
+    r.menu("col_percent"); // hidden at first: shown for this test
     r.expand(2);
     let k = |r: &Rak| r.live().lists[TREE].columns.iter().position(|c| c.meter).unwrap();
     let cell = |r: &Rak, name: &str| {
@@ -410,7 +412,8 @@ fn the_choices_are_remembered() {
     r.dialog_closed("filter_ok", Dialog { input: Some(Edit::new("1 MB")), ..Dialog::default() });
     r.closing();
     let text = fs::read_to_string(&ini).unwrap();
-    assert!(text.contains("theme = dark") && text.contains("hidden_columns = col_note"), "{text}");
+    assert!(text.contains("theme = dark") && text.contains("columns = col_size,col_alloc,col_files,col_dirs,col_tick,col_modified
+"), "{text}");
     let (back, folder) = Rak::remembered(ini.clone());
     assert_eq!(back.live().theme, Theme::DARK);
     assert_eq!((back.measure, back.unit, back.decimals, back.bar_size, back.hide_empty), (Measure::Files, Unit::Mb, 2, true, true));
