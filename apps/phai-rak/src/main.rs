@@ -4,7 +4,7 @@
 //!
 //! - `phai-rak [FOLDER]` the window, scanning FOLDER at once when given.
 //! - `--picture OUT.png` draws the window to a PNG instead, after the scan has ended (`--scale 2`;
-//!   `--expand N` folders open N deep; `--tick-build` the build folders ticked; `--click X,Y`
+//!   `--expand N` folders open N deep; `--tick-build` the build folders ticked; `--treemap` shown as a treemap; `--click X,Y`
 //!   clicked first).
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -40,6 +40,9 @@ fn main() {
         }
         if has("--tick-build") {
             r.tick_build();
+        }
+        if has("--treemap") {
+            r.show_map(true);
         }
         if let Some(s) = after("--scale").and_then(|s| s.parse::<f32>().ok()) {
             phai_app::set_scale(s);

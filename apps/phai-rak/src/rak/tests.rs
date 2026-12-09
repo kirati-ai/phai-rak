@@ -157,3 +157,119 @@ fn every_menu_row_is_heard() {
     assert!(!r.menu_named("drive").unwrap().is_empty(), "this machine's drives");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// ค้นหา opens the folders down to a match and chooses it, F3 the next; the filters leave out
+/// what is small or empty (the root never); columns come and go with their cells; decimals.
+#[test]
+fn find_filter_columns_and_decimals() {
+    let root = place("find");
+    file(&root.join("a/deep/node_modules/x"), 5000);
+    file(&root.join("b/node_modules/y"), 9000);
+    file(&root.join("c/tiny"), 1);
+    fs::create_dir_all(root.join("empty")).unwrap();
+    let mut r = scanned(&root);
+    r.search = "NODE_mod".into();
+    r.find_next();
+    let l = &r.live().lists[TREE];
+    let chosen = l.chosen.map(|i| l.rows[i].words.clone());
+    assert_eq!(chosen.as_deref(), Some("node_modules"));
+    assert!(r.said.starts_with("พบ 1 จาก 2"), "{}", r.said);
+    assert!(r.said.contains(&format!("b{}node_modules", std::path::MAIN_SEPARATOR)), "the largest first: {}", r.said);
+    r.menu("find_next");
+    assert!(r.said.contains("deep"), "F3: the next: {}", r.said);
+    assert!(r.live().lists[TREE].rows.iter().any(|x| x.words == "deep"), "opened down to it");
+    r.menu("find_next");
+    assert!(r.said.starts_with("พบ 1 จาก 2"), "round again: {}", r.said);
+    r.search = "ไม่มีแน่นอน".into();
+    r.find_next();
+    assert!(r.said.contains("ไม่พบ"));
+
+    let names = |r: &Rak| r.live().lists[TREE].rows.iter().filter(|x| x.depth == 1).map(|x| x.words.clone()).collect::<Vec<_>>();
+    r.expand(1);
+    r.expand(2);
+    assert!(names(&r).contains(&"empty".to_string()));
+    r.menu("hide_empty");
+    assert!(!names(&r).contains(&"empty".to_string()), "empty left out");
+    r.dialog_closed("filter_ok", Dialog { input: Some(Edit::new("5 KB")), ..Dialog::default() });
+    let shown = names(&r);
+    assert!(shown.contains(&"a".to_string()) && !shown.contains(&"c".to_string()), "c takes one cluster (4 KB), less than 5 KB: {shown:?} {}", r.said);
+    r.dialog_closed("filter_ok", Dialog { input: Some(Edit::new("lots")), ..Dialog::default() });
+    assert!(r.said.contains("ไม่ใช่ขนาด"));
+    r.menu("clear_filter");
+    assert_eq!(names(&r).len(), 4);
+
+    // a column away: the header and every row lose it; the header's sort follows
+    let cols = |r: &Rak| r.live().lists[TREE].columns.iter().map(|c| c.words.clone()).collect::<Vec<_>>();
+    assert_eq!(cols(&r).len(), 8);
+    r.menu("col_size");
+    assert_eq!(cols(&r).len(), 7);
+    assert!(!cols(&r).contains(&"ขนาด".to_string()));
+    assert!(r.live().lists[TREE].rows.iter().all(|x| x.cells.len() == 6));
+    assert_eq!(r.live().lists[TREE].sort, Some((1, true)), "บนดิสก์ is now the first after the name");
+    r.list_part(TREE, ListHit::Head(2));
+    assert_eq!(r.measure, Measure::Files, "the header's third is ไฟล์ now");
+    r.menu("col_size");
+    assert_eq!(cols(&r).len(), 8);
+    r.menu("decimals_2");
+    assert!(r.live().lists[TREE].rows[0].cells[0].contains(".00 KB") || r.live().lists[TREE].rows[0].cells[0].matches('.').count() == 1, "{:?}", r.live().lists[TREE].rows[0].cells);
+    assert!(r.live().lists[TREE].rows[0].cells[4].ends_with(".00 %"), "{:?}", r.live().lists[TREE].rows[0].cells);
+    r.menu("decimals_0");
+    assert_eq!(r.live().lists[TREE].rows[0].cells[4], "100 %");
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The rows shown, as CSV: a header, a line a row, Thai and commas kept whole.
+#[test]
+fn export_the_rows_as_csv() {
+    let root = place("csv");
+    file(&root.join("รูป, ปี 2569/a.jpg"), 3000);
+    file(&root.join("app/Cargo.toml"), 10);
+    file(&root.join("app/target/x"), 10);
+    let mut r = scanned(&root);
+    r.expand(3);
+    let to = root.join("out.csv");
+    let n = r.export(&to).unwrap();
+    assert_eq!(n, r.lines.len());
+    let text = fs::read_to_string(&to).unwrap();
+    assert!(text.starts_with("\u{feff}ที่อยู่,ชื่อ,"));
+    assert_eq!(text.lines().count(), n + 1);
+    assert!(text.contains("\"รูป, ปี 2569\""), "a comma in a name: quoted");
+    assert!(text.lines().any(|l| l.contains("target") && l.ends_with("build ล้างได้")));
+    assert!(text.lines().nth(1).unwrap().contains(",100.00,"), "the root is all of itself");
+    r.dialog_closed("export_ok", Dialog { input: Some(Edit::new(&root.join("no-such-folder/x.csv").display().to_string())), ..Dialog::default() });
+    assert!(r.said.contains("ไม่ได้"), "{}", r.said);
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The treemap: the root's folders as tiles with theirs inside; a press chooses, a second goes
+/// into it, Backspace back out; the tree comes back.
+#[test]
+fn the_treemap_goes_in_and_out() {
+    let root = place("map");
+    file(&root.join("big/one/x"), 80_000);
+    file(&root.join("big/two/y"), 40_000);
+    file(&root.join("small/z"), 9_000);
+    let mut r = scanned(&root);
+    r.menu("treemap");
+    assert!(r.map && r.live().hidden.contains(TREE) && !r.live().hidden.contains(MAP));
+    let m = r.live().treemaps[MAP].clone();
+    assert_eq!(m.tiles.iter().map(|t| t.words.as_str()).collect::<Vec<_>>(), ["big", "small"]);
+    assert_eq!(m.tiles[0].tiles.len(), 2, "big's folders inside it");
+    let area = Rect::new(0, 0, FORM.size[0], FORM.size[1]);
+    let mr = FORM.rect_live(area, r.live(), MAP).unwrap();
+    let place = treemap::places(mr, &m).into_iter().find(|(p, _)| p == &vec![0]).unwrap().1;
+    let (x, y) = (place.x + 4, place.y + 6);
+    assert!(r.pointer(Pointer::Down(x, y, 0x110)));
+    assert!(r.live().treemaps[MAP].chosen.as_deref().is_some_and(|c| c.starts_with('d')));
+    assert!(r.said.ends_with("big"), "{}", r.said);
+    r.pointer(Pointer::Down(x, y, 0x110));
+    assert_eq!(r.live().treemaps[MAP].tiles.iter().map(|t| t.words.as_str()).collect::<Vec<_>>(), ["one", "two"], "gone into big");
+    r.key(Key::Backspace);
+    assert_eq!(r.live().treemaps[MAP].tiles.len(), 2);
+    assert_eq!(r.map_root, 0);
+    r.key(Key::Backspace);
+    assert_eq!(r.map_root, 0, "the root: no further out");
+    r.menu("treemap");
+    assert!(!r.map && !r.live().hidden.contains(TREE) && r.live().hidden.contains(MAP));
+    let _ = fs::remove_dir_all(&root);
+}

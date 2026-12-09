@@ -12,8 +12,9 @@ pub static FORM: Form = Form {
     title: "รากไผ่",
     size: [1100, 700],
     controls: &[
-        Control { kind: Kind::Panel, id: "menubar", text: "file | ไฟล์\ndrive | ไดรฟ์\ndelete | ลบ\nview | มุมมอง\nhelp | ช่วยเหลือ\n", bounds: [0, 0, 1100, 32], anchor: 7, class: "menubar", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::Panel, id: "menubar", text: "file | ไฟล์\ndrive | ไดรฟ์\ndelete | ลบ\nfind | ค้นหา\nview | มุมมอง\nhelp | ช่วยเหลือ\n", bounds: [0, 0, 1100, 32], anchor: 7, class: "menubar", image: "", font_size: 0, bold: false, on_click: "" },
         Control { kind: Kind::List, id: "tree", text: "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน", bounds: [0, 34, 1100, 618], anchor: 15, class: "", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::Panel, id: "map", text: "", bounds: [0, 34, 1100, 618], anchor: 15, class: "treemap", image: "", font_size: 0, bold: false, on_click: "" },
         Control { kind: Kind::Label, id: "status", text: "", bounds: [12, 662, 560, 26], anchor: 13, class: "dim", image: "", font_size: 9, bold: false, on_click: "" },
         Control { kind: Kind::Label, id: "ticked", text: "", bounds: [580, 662, 330, 26], anchor: 12, class: "right", image: "", font_size: 0, bold: false, on_click: "" },
         Control { kind: Kind::Button, id: "delete_button", text: "ลบที่ติ๊กไว้", bounds: [920, 658, 168, 34], anchor: 12, class: "primary", image: "delete", font_size: 0, bold: false, on_click: "delete_clicked" },
@@ -63,6 +64,7 @@ pub fn menu_named_in(name: &str, table: Option<phai_surface::words::Table>) -> O
     match name {
         "file" => Some(menu_file_in(table)),
         "delete" => Some(menu_delete_in(table)),
+        "find" => Some(menu_find_in(table)),
         "view" => Some(menu_view_in(table)),
         "help" => Some(menu_help_in(table)),
         _ => None,
@@ -90,6 +92,7 @@ pub fn menu_file_in(table: Option<phai_surface::words::Table>) -> Vec<phai_surfa
         MenuItem::new("stop", word(table, "menu.file.stop", "หยุดสแกน (Esc)")).icon("cancel").keys(""),
         MenuItem::line(),
         MenuItem::new("open_location", word(table, "menu.file.open_location", "เปิดตำแหน่งใน Explorer")).icon("folder").keys("Ctrl+E"),
+        MenuItem::new("export", word(table, "menu.file.export", "ส่งออกเป็น CSV…")).icon("share").keys("Ctrl+S"),
         MenuItem::line(),
         MenuItem::new("close", word(table, "menu.file.close", "ปิด")).icon("close").keys("Ctrl+W"),
     ]
@@ -119,6 +122,31 @@ pub fn menu_delete_in(table: Option<phai_surface::words::Table>) -> Vec<phai_sur
     ]
 }
 
+/// The menu "find" as designed.
+pub fn menu_find() -> Vec<phai_surface::MenuItem> {
+    menu_find_in(None)
+}
+
+/// The menu "find", in English when `english`.
+pub fn menu_find_for(english: bool) -> Vec<phai_surface::MenuItem> {
+    menu_find_in(if english { words("en") } else { None })
+}
+
+/// The menu "find" in the language of `table` (`live.words`; none: the form's own words).
+pub fn menu_find_in(table: Option<phai_surface::words::Table>) -> Vec<phai_surface::MenuItem> {
+    use phai_surface::MenuItem;
+    use phai_surface::words::word;
+    let _ = table;
+    vec![
+        MenuItem::new("find", word(table, "menu.find.find", "ค้นหาโฟลเดอร์…")).icon("search").keys("Ctrl+F"),
+        MenuItem::new("find_next", word(table, "menu.find.find_next", "ค้นหาถัดไป")).icon("").keys("F3"),
+        MenuItem::line(),
+        MenuItem::new("filter_size", word(table, "menu.find.filter_size", "ตัวกรอง: แสดงเฉพาะโฟลเดอร์ที่ใหญ่กว่า…")).icon("sort").keys(""),
+        MenuItem::new("hide_empty", word(table, "menu.find.hide_empty", "ซ่อนโฟลเดอร์ว่าง")).icon("").keys(""),
+        MenuItem::new("clear_filter", word(table, "menu.find.clear_filter", "ล้างตัวกรอง")).icon("cancel").keys(""),
+    ]
+}
+
 /// The menu "view" as designed.
 pub fn menu_view() -> Vec<phai_surface::MenuItem> {
     menu_view_in(None)
@@ -143,6 +171,19 @@ pub fn menu_view_in(table: Option<phai_surface::words::Table>) -> Vec<phai_surfa
         MenuItem::new("unit_gb", word(table, "menu.view.unit_gb", "หน่วย GB")).icon("").keys(""),
         MenuItem::new("unit_mb", word(table, "menu.view.unit_mb", "หน่วย MB")).icon("").keys(""),
         MenuItem::new("unit_kb", word(table, "menu.view.unit_kb", "หน่วย KB")).icon("").keys(""),
+        MenuItem::new("decimals_0", word(table, "menu.view.decimals_0", "ทศนิยม 0 ตำแหน่ง")).icon("").keys(""),
+        MenuItem::new("decimals_1", word(table, "menu.view.decimals_1", "ทศนิยม 1 ตำแหน่ง")).icon("").keys(""),
+        MenuItem::new("decimals_2", word(table, "menu.view.decimals_2", "ทศนิยม 2 ตำแหน่ง")).icon("").keys(""),
+        MenuItem::line(),
+        MenuItem::new("col_size", word(table, "menu.view.col_size", "คอลัมน์ ขนาด")).icon("").keys(""),
+        MenuItem::new("col_alloc", word(table, "menu.view.col_alloc", "คอลัมน์ บนดิสก์")).icon("").keys(""),
+        MenuItem::new("col_files", word(table, "menu.view.col_files", "คอลัมน์ ไฟล์")).icon("").keys(""),
+        MenuItem::new("col_dirs", word(table, "menu.view.col_dirs", "คอลัมน์ โฟลเดอร์")).icon("").keys(""),
+        MenuItem::new("col_percent", word(table, "menu.view.col_percent", "คอลัมน์ % ของโฟลเดอร์แม่")).icon("").keys(""),
+        MenuItem::new("col_modified", word(table, "menu.view.col_modified", "คอลัมน์ แก้ไขล่าสุด")).icon("").keys(""),
+        MenuItem::new("col_note", word(table, "menu.view.col_note", "คอลัมน์ หมายเหตุ")).icon("").keys(""),
+        MenuItem::line(),
+        MenuItem::new("treemap", word(table, "menu.view.treemap", "แสดงเป็น treemap")).icon("grid").keys("Ctrl+T"),
         MenuItem::line(),
         MenuItem::new("expand_1", word(table, "menu.view.expand_1", "กางหนึ่งชั้น")).icon("").keys(""),
         MenuItem::new("expand_2", word(table, "menu.view.expand_2", "กางสองชั้น")).icon("").keys(""),

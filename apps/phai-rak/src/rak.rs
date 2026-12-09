@@ -8,11 +8,23 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::rak_ui::{menu_named, RakEvents, FORM};
-use phai_app::{Key, Order, Program};
+use phai_app::{Key, Order, Pointer, Program};
 use phai_rak_core::{self as core, Measure, Scan, Tree, Unit, BUILD, DENIED, LINK, NONE, OTHER_DISK, READ};
+use phai_surface::treemap::{self, Map, Tile};
 use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem, Painter, Rect, Row, Theme, View};
 
 pub const TREE: &str = "tree";
+pub const MAP: &str = "map";
+/// The columns after the name, in their order: (menu id, header, width, right, meter).
+const COLUMNS: [(&str, &str, i32, bool, bool); 7] = [
+    ("col_size", "ขนาด", 96, true, false),
+    ("col_alloc", "บนดิสก์", 96, true, false),
+    ("col_files", "ไฟล์", 86, true, false),
+    ("col_dirs", "โฟลเดอร์", 78, true, false),
+    ("col_percent", "% ของโฟลเดอร์แม่", 128, true, true),
+    ("col_modified", "แก้ไขล่าสุด", 96, false, false),
+    ("col_note", "หมายเหตุ", 150, false, false),
+];
 /// How often the tree is shown again while a scan reads (its sums and order move).
 const REFILL: Duration = Duration::from_millis(300);
 
@@ -51,6 +63,21 @@ pub struct Rak {
     order: Option<Order>,
     pub said: String,
     area: Rect,
+    /// Places after the point in sizes and shares (มุมมอง > ทศนิยม).
+    pub decimals: u8,
+    /// Which of [`COLUMNS`] are shown.
+    pub cols: [bool; 7],
+    /// Folders with nothing in them left out (ค้นหา > ซ่อนโฟลเดอร์ว่าง).
+    pub hide_empty: bool,
+    /// Only folders at least this large by the measure (ค้นหา > ตัวกรอง).
+    pub min_size: Option<u64>,
+    /// What ค้นหา looks for, and how many matches it has gone past.
+    pub search: String,
+    found: usize,
+    /// Shown as a treemap, whose tiles are this folder's.
+    pub map: bool,
+    pub map_root: u32,
+    last_map_click: Option<(String, Instant)>,
 }
 
 impl RakEvents for Rak {
@@ -85,22 +112,69 @@ impl Rak {
             order: None,
             said: String::new(),
             area: Rect::new(0, 0, FORM.size[0], FORM.size[1]),
+            decimals: 1,
+            cols: [true; 7],
+            hide_empty: false,
+            min_size: None,
+            search: String::new(),
+            found: 0,
+            map: false,
+            map_root: 0,
+            last_map_click: None,
         };
-        let l = r.live.lists.entry(TREE.into()).or_default();
-        l.view = View::Details;
-        l.columns = vec![
-            Column::new("ชื่อ", 0),
-            Column::new("ขนาด", 96).right(),
-            Column::new("บนดิสก์", 96).right(),
-            Column::new("ไฟล์", 86).right(),
-            Column::new("โฟลเดอร์", 78).right(),
-            Column::new("% ของโฟลเดอร์แม่", 128).right().meter(),
-            Column::new("แก้ไขล่าสุด", 96),
-            Column::new("หมายเหตุ", 150),
-        ];
-        l.sort = Some((2, true));
+        r.live.lists.entry(TREE.into()).or_default().view = View::Details;
+        r.live.hidden.insert(MAP.into());
+        r.set_columns();
         r.say_ticked();
         r
+    }
+
+    /// The header from the columns shown, the measure's column marked as sorted by.
+    fn set_columns(&mut self) {
+        let mut cols = vec![Column::new("ชื่อ", 0)];
+        let mut sort = None;
+        let by = match self.measure {
+            Measure::Size => 0,
+            Measure::Alloc => 1,
+            Measure::Files => 2,
+        };
+        for (k, (_, words, w, right, meter)) in COLUMNS.iter().enumerate() {
+            if !self.cols[k] {
+                continue;
+            }
+            let mut c = Column::new(*words, *w);
+            if *right {
+                c = c.right();
+            }
+            if *meter {
+                c = c.meter();
+            }
+            if k == by {
+                sort = Some((cols.len(), true));
+            }
+            cols.push(c);
+        }
+        if let Some(l) = self.live.lists.get_mut(TREE) {
+            // widths the person dragged stay where the column stays
+            for c in cols.iter_mut().skip(1) {
+                if let Some(old) = l.columns.iter().find(|o| o.words == c.words) {
+                    c.width = old.width;
+                }
+            }
+            l.columns = cols;
+            l.sort = sort;
+        }
+    }
+
+    /// Which of [`COLUMNS`] the header's column `k` is.
+    fn column_kind(&self, k: usize) -> Option<usize> {
+        (0..COLUMNS.len()).filter(|&i| self.cols[i]).nth(k.checked_sub(1)?)
+    }
+
+    /// Whether folder `id` is left out by the filters (never the root).
+    fn left_out(&self, t: &Tree, id: u32) -> bool {
+        let n = &t.nodes[id as usize];
+        id != 0 && ((self.hide_empty && n.files == 0 && n.dirs == 0 && n.is(READ)) || self.min_size.is_some_and(|m| n.value(self.measure) < m))
     }
 
     /// Begins scanning `path` (what was scanned and ticked before is let go).
@@ -154,7 +228,9 @@ impl Rak {
                 stack.push((Line::Files(id), d + 1));
             }
             for c in t.sorted_children(id, self.measure).into_iter().rev() {
-                stack.push((Line::Dir(c), d + 1));
+                if !self.left_out(&t, c) {
+                    stack.push((Line::Dir(c), d + 1));
+                }
             }
         }
         let rows: Vec<Row> = lines.iter().zip(&depths).map(|(line, d)| self.row(&t, *line, *d, ended)).collect();
@@ -166,17 +242,22 @@ impl Rak {
         }
         self.shown = (changes, ended);
         self.last_fill = Instant::now();
+        if self.map {
+            self.fill_map();
+        }
         self.say_status();
         self.say_ticked();
     }
 
     /// A row of the tree.
     fn row(&self, t: &Tree, line: Line, depth: u16, ended: bool) -> Row {
-        let u = self.unit;
+        let (u, dec) = (self.unit, self.decimals);
+        let size = |b: u64| core::size_text_d(b, u, dec);
         let share = |v: u64, parent: u32| {
             let whole = t.nodes.get(parent as usize).map(|p| p.value(self.measure)).unwrap_or(v);
-            (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, core::percent_text(v, whole))
+            (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, core::percent_text_d(v, whole, dec))
         };
+        let shown = |cells: [String; 7]| -> Vec<String> { cells.into_iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c).collect() };
         match line {
             Line::Files(id) => {
                 let n = &t.nodes[id as usize];
@@ -185,11 +266,11 @@ impl Rak {
                     .icon("file")
                     .depth(depth)
                     .meter(m)
-                    .cells([core::size_text(n.own_size, u), core::size_text(n.own_alloc, u), core::thousands(n.own_files), String::new(), pct, String::new(), String::new()])
+                    .cells(shown([size(n.own_size), size(n.own_alloc), core::thousands(n.own_files), String::new(), pct, String::new(), String::new()]))
             }
             Line::Dir(id) => {
                 let n = &t.nodes[id as usize];
-                let (m, pct) = if id == 0 { (1.0, "100.0 %".to_string()) } else { share(n.value(self.measure), n.parent) };
+                let (m, pct) = if id == 0 { (1.0, core::percent_text_d(1, 1, dec)) } else { share(n.value(self.measure), n.parent) };
                 let note = if n.is(LINK) {
                     "ลิงก์ (ไม่ได้ตามเข้าไป)"
                 } else if n.is(OTHER_DISK) {
@@ -207,15 +288,15 @@ impl Rak {
                 } else {
                     ""
                 };
-                let mut r = Row::new(format!("d{id}"), n.name.to_string()).icon(if id == 0 { "disk" } else { "folder" }).depth(depth).meter(m).cells([
-                    core::size_text(n.size, u),
-                    core::size_text(n.alloc, u),
+                let mut r = Row::new(format!("d{id}"), n.name.to_string()).icon(if id == 0 { "disk" } else { "folder" }).depth(depth).meter(m).cells(shown([
+                    size(n.size),
+                    size(n.alloc),
                     core::thousands(n.files),
                     core::thousands(n.dirs),
                     pct,
                     core::date_text(n.modified, self.offset),
                     note.to_string(),
-                ]);
+                ]));
                 if !n.children.is_empty() || n.own_files > 0 {
                     r = r.fold(self.open.contains(&id));
                 }
@@ -326,7 +407,9 @@ impl Rak {
         let space = core::disk_space(&root).map(|(free, all)| format!(" · ว่าง {} จาก {}", core::size_text(free, Unit::Auto), core::size_text(all, Unit::Auto))).unwrap_or_default();
         let bad = if errors > 0 { format!(" · อ่านไม่ได้ {} โฟลเดอร์", core::thousands(errors)) } else { String::new() };
         let freed = if self.freed > 0 { format!(" · ลบไปแล้ว {}", core::size_text(self.freed, Unit::Auto)) } else { String::new() };
-        let s = format!("{state} · {} ไฟล์ {} โฟลเดอร์{bad}{space}{freed}", core::thousands(files), core::thousands(dirs));
+        let filter = if self.hide_empty || self.min_size.is_some() { " · มีตัวกรอง" } else { "" };
+        let at = if self.map { format!(" · treemap ของ {} (ดับเบิลคลิกเข้าไป, Backspace ออก)", scan.tree().path(self.map_root).display()) } else { String::new() };
+        let s = format!("{state} · {} ไฟล์ {} โฟลเดอร์{bad}{space}{freed}{filter}{at}", core::thousands(files), core::thousands(dirs));
         self.say(&s);
     }
 
@@ -389,6 +472,7 @@ impl Rak {
     }
 
     /// Waits until deleting has ended (pictures and tests).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn wait_deleted(&mut self) {
         while self.deleting.is_some() {
             if !self.take_deleted() {
@@ -443,15 +527,218 @@ impl Rak {
 
     fn set_measure(&mut self, m: Measure) {
         self.measure = m;
-        if let Some(l) = self.live.lists.get_mut(TREE) {
-            let col = match m {
-                Measure::Size => 1,
-                Measure::Alloc => 2,
-                Measure::Files => 3,
-            };
-            l.sort = Some((col, true));
+        self.set_columns();
+        self.fill();
+    }
+
+    /// The treemap's tiles: the map root's folders, each with its own folders inside.
+    pub fn fill_map(&mut self) {
+        let Some(scan) = &self.scan else { return };
+        let t = scan.tree();
+        let root = if (self.map_root as usize) < t.nodes.len() && (self.map_root == 0 || t.nodes[self.map_root as usize].parent != NONE) { self.map_root } else { 0 };
+        let m = self.measure;
+        let (u, dec) = (self.unit, self.decimals);
+        let tile = |id: u32, kids: Vec<Tile>| {
+            let n = &t.nodes[id as usize];
+            let more = if m == Measure::Files { format!("{} ไฟล์", core::thousands(n.files)) } else { core::size_text_d(n.value(m), u, dec) };
+            Tile::new(format!("d{id}"), n.name.to_string(), n.value(m)).more(more).tiles(kids)
+        };
+        let files_tile = |id: u32| {
+            let n = &t.nodes[id as usize];
+            Tile::new("", format!("[ไฟล์ {} ไฟล์]", core::thousands(n.own_files)), n.own_value(m))
+        };
+        let tiles: Vec<Tile> = t
+            .nodes[root as usize]
+            .children
+            .iter()
+            .filter(|&&c| !self.left_out(&t, c))
+            .map(|&c| {
+                let mut kids: Vec<Tile> = t.nodes[c as usize].children.iter().filter(|&&g| !self.left_out(&t, g)).map(|&g| tile(g, Vec::new())).collect();
+                if t.nodes[c as usize].own_value(m) > 0 && !kids.is_empty() {
+                    kids.push(files_tile(c));
+                }
+                tile(c, kids)
+            })
+            .chain((t.nodes[root as usize].own_value(m) > 0).then(|| files_tile(root)))
+            .collect();
+        drop(t);
+        self.map_root = root;
+        let chosen = self.live.treemaps.get(MAP).and_then(|x| x.chosen.clone());
+        self.live.treemaps.insert(MAP.into(), Map { tiles, chosen });
+    }
+
+    /// Shows the treemap, or the tree again.
+    pub fn show_map(&mut self, on: bool) {
+        self.map = on;
+        if on {
+            self.live.hidden.insert(TREE.into());
+            self.live.hidden.remove(MAP);
+            self.live.focus = None;
+            self.fill_map();
+        } else {
+            self.live.hidden.remove(TREE);
+            self.live.hidden.insert(MAP.into());
+            self.live.focus = Some(TREE.into());
+        }
+        self.say_status();
+    }
+
+    /// A press on the treemap at (x, y): the tile chosen; pressed twice, gone into.
+    fn press_map(&mut self, x: i32, y: i32) -> bool {
+        let Some(r) = FORM.rect_live(self.area, &self.live, MAP) else { return false };
+        if !r.contains(x, y) {
+            return false;
+        }
+        let Some(map) = self.live.treemaps.get_mut(MAP) else { return true };
+        let id = treemap::hit(r, map, x, y);
+        map.chosen = id.clone();
+        let Some(id) = id else { return true };
+        let twice = self.last_map_click.as_ref().is_some_and(|(k, at)| *k == id && at.elapsed() < Duration::from_millis(500));
+        self.last_map_click = Some((id.clone(), Instant::now()));
+        let node: Option<u32> = id.strip_prefix('d').and_then(|n| n.parse().ok());
+        if let Some(n) = node {
+            let path = self.scan.as_ref().map(|s| s.tree().path(n).display().to_string()).unwrap_or_default();
+            self.say(&path);
+            if twice && self.scan.as_ref().is_some_and(|s| !s.tree().nodes[n as usize].children.is_empty()) {
+                self.map_root = n;
+                self.last_map_click = None;
+                self.fill_map();
+            }
+        }
+        true
+    }
+
+    /// The treemap one folder out.
+    fn map_up(&mut self) {
+        let parent = self.scan.as_ref().map(|s| s.tree().nodes[self.map_root as usize].parent).unwrap_or(NONE);
+        if parent != NONE {
+            self.map_root = parent;
+            self.fill_map();
+        }
+    }
+
+    /// The next folder whose name holds what is looked for (largest first), opened to and chosen.
+    pub fn find_next(&mut self) {
+        let Some(scan) = &self.scan else { return self.say("ยังไม่ได้สแกน") };
+        if self.search.is_empty() {
+            return self.ask_find();
+        }
+        let want = self.search.to_lowercase();
+        let t = scan.tree();
+        let mut hits: Vec<u32> = (1..t.nodes.len() as u32).filter(|&i| t.nodes[i as usize].parent != NONE && t.nodes[i as usize].name.to_lowercase().contains(&want)).collect();
+        hits.sort_by(|a, b| t.nodes[*b as usize].value(self.measure).cmp(&t.nodes[*a as usize].value(self.measure)).then(a.cmp(b)));
+        if hits.is_empty() {
+            drop(t);
+            return self.say(&format!("ไม่พบโฟลเดอร์ที่ชื่อมี \"{}\"", self.search));
+        }
+        let k = self.found % hits.len();
+        let id = hits[k];
+        let mut at = t.nodes[id as usize].parent;
+        let mut up = Vec::new();
+        while at != NONE {
+            up.push(at);
+            at = t.nodes[at as usize].parent;
+        }
+        let path = t.path(id).display().to_string();
+        let left_out = self.left_out(&t, id);
+        drop(t);
+        self.found = k + 1;
+        if left_out {
+            self.hide_empty = false;
+            self.min_size = None;
+        }
+        self.open.extend(up);
+        if self.map {
+            self.show_map(false);
         }
         self.fill();
+        if let Some(i) = self.lines.iter().position(|l| *l == Line::Dir(id)) {
+            self.choose(i);
+        }
+        self.say(&format!("พบ {} จาก {}: {path} (F3 ถัดไป)", k + 1, hits.len()));
+    }
+
+    fn ask_find(&mut self) {
+        let now = self.search.clone();
+        self.live.dialog = Some(Dialog {
+            title: "ค้นหาโฟลเดอร์".into(),
+            message: "ส่วนของชื่อโฟลเดอร์ เช่น node_modules หรือ เอกสาร (ไม่สนตัวพิมพ์ใหญ่เล็ก)".into(),
+            input: Some(Edit::new(&now)),
+            buttons: vec![("cancel".into(), "ยกเลิก".into()), ("find_ok".into(), "ค้นหา".into())],
+            cancel: Some(0),
+            ..Dialog::default()
+        });
+    }
+
+    fn ask_filter(&mut self) {
+        let now = self.min_size.map(|m| core::size_text(m, Unit::Auto)).unwrap_or_else(|| "100 MB".into());
+        self.live.dialog = Some(Dialog {
+            title: "ตัวกรอง".into(),
+            message: "แสดงเฉพาะโฟลเดอร์ที่ใหญ่อย่างน้อย (ตามที่เรียงอยู่) เช่น 100 MB, 1.5 GB, 500 KB".into(),
+            input: Some(Edit::new(&now)),
+            buttons: vec![("cancel".into(), "ยกเลิก".into()), ("filter_ok".into(), "กรอง".into())],
+            cancel: Some(0),
+            ..Dialog::default()
+        });
+    }
+
+    /// The path a CSV goes to by default: Documents, named for the folder and the day.
+    fn export_path(&self) -> PathBuf {
+        let docs = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(PathBuf::from).map(|h| h.join("Documents")).filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
+        let name = self.root().and_then(|r| r.file_name().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| "ดิสก์".into());
+        let day = core::date_text(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0), self.offset);
+        docs.join(format!("รากไผ่ {name} {day}.csv"))
+    }
+
+    fn ask_export(&mut self) {
+        if self.scan.is_none() {
+            return self.say("ยังไม่ได้สแกน");
+        }
+        let now = self.export_path().display().to_string();
+        self.live.dialog = Some(Dialog {
+            title: "ส่งออกเป็น CSV".into(),
+            message: "บันทึกแถวที่แสดงอยู่ (โฟลเดอร์ที่กางไว้) เป็นไฟล์ CSV เปิดด้วยปล้องไผ่หรือโปรแกรมตารางคำนวณได้".into(),
+            input: Some(Edit::new(&now)),
+            buttons: vec![("cancel".into(), "ยกเลิก".into()), ("export_ok".into(), "บันทึก".into())],
+            cancel: Some(0),
+            width: 620,
+            ..Dialog::default()
+        });
+    }
+
+    /// The rows shown written as CSV (UTF-8 with its mark, so spreadsheets read Thai): the full
+    /// path, the name, bytes, room in bytes, files, folders, the share, the day, the note.
+    pub fn export(&mut self, to: &Path) -> std::io::Result<usize> {
+        let Some(scan) = &self.scan else { return Ok(0) };
+        let t = scan.tree();
+        let q = |s: &str| if s.contains([',', '"', '\n', '\r']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() };
+        let mut out = String::from("\u{feff}ที่อยู่,ชื่อ,ขนาด (ไบต์),บนดิสก์ (ไบต์),ไฟล์,โฟลเดอร์,% ของโฟลเดอร์แม่,แก้ไขล่าสุด,หมายเหตุ\r\n");
+        let mut n = 0;
+        for line in &self.lines {
+            let (id, name, size, alloc, files, dirs, whole, part, day) = match *line {
+                Line::Dir(id) => {
+                    let x = &t.nodes[id as usize];
+                    let whole = if id == 0 { x.value(self.measure) } else { t.nodes[x.parent as usize].value(self.measure) };
+                    (id, x.name.to_string(), x.size, x.alloc, x.files, x.dirs.to_string(), whole, x.value(self.measure), core::date_text(x.modified, self.offset))
+                }
+                Line::Files(id) => {
+                    let x = &t.nodes[id as usize];
+                    (id, format!("[ไฟล์ {} ไฟล์]", x.own_files), x.own_size, x.own_alloc, x.own_files, String::new(), x.value(self.measure), x.own_value(self.measure), String::new())
+                }
+            };
+            let note = match *line {
+                Line::Dir(i) if t.nodes[i as usize].is(BUILD) => "build ล้างได้",
+                Line::Dir(i) if t.nodes[i as usize].is(LINK) => "ลิงก์",
+                Line::Dir(i) if t.nodes[i as usize].is(DENIED) => "อ่านไม่ได้",
+                _ => "",
+            };
+            let path = t.path(id).display().to_string();
+            out.push_str(&format!("{},{},{size},{alloc},{files},{dirs},{},{},{}\r\n", q(&path), q(&name), core::percent_text_d(part, whole, 2).trim_end_matches(" %"), day, q(note)));
+            n += 1;
+        }
+        drop(t);
+        std::fs::write(to, out)?;
+        Ok(n)
     }
 
     /// The folders open `levels` deep from the root (1: the root alone).
@@ -609,6 +896,13 @@ impl Program for Rak {
                 "unit_gb" => self.unit == Unit::Gb,
                 "unit_mb" => self.unit == Unit::Mb,
                 "unit_kb" => self.unit == Unit::Kb,
+                "decimals_0" => self.decimals == 0,
+                "decimals_1" => self.decimals == 1,
+                "decimals_2" => self.decimals == 2,
+                "hide_empty" => self.hide_empty,
+                "filter_size" => self.min_size.is_some(),
+                "treemap" => self.map,
+                c if c.starts_with("col_") => COLUMNS.iter().position(|x| x.0 == c).is_some_and(|k| self.cols[k]),
                 "theme_light" => self.live.theme == Theme::LIGHT,
                 "theme_dark" => self.live.theme == Theme::DARK,
                 "theme_phai" => self.live.theme == Theme::PHAI,
@@ -658,6 +952,35 @@ impl Program for Rak {
                 };
                 self.fill();
             }
+            "export" => self.ask_export(),
+            "find" => self.ask_find(),
+            "find_next" => self.find_next(),
+            "filter_size" => self.ask_filter(),
+            "hide_empty" => {
+                self.hide_empty = !self.hide_empty;
+                self.fill();
+            }
+            "clear_filter" => {
+                self.hide_empty = false;
+                self.min_size = None;
+                self.fill();
+                self.say("ล้างตัวกรองแล้ว แสดงทุกโฟลเดอร์");
+            }
+            "decimals_0" | "decimals_1" | "decimals_2" => {
+                self.decimals = id.as_bytes()[9] - b'0';
+                self.fill();
+            }
+            c if c.starts_with("col_") => {
+                if let Some(k) = COLUMNS.iter().position(|x| x.0 == c) {
+                    self.cols[k] = !self.cols[k];
+                    self.set_columns();
+                    self.fill();
+                }
+            }
+            "treemap" => {
+                let on = !self.map;
+                self.show_map(on);
+            }
             "theme_light" => self.live.theme = Theme::LIGHT,
             "theme_dark" => self.live.theme = Theme::DARK,
             "theme_phai" => self.live.theme = Theme::PHAI,
@@ -681,6 +1004,32 @@ impl Program for Rak {
                 }
             }
             "delete_ok" => self.delete_ticked(),
+            "find_ok" => {
+                self.search = d.input.map(|e| e.text.trim().to_string()).unwrap_or_default();
+                self.found = 0;
+                if !self.search.is_empty() {
+                    self.find_next();
+                }
+            }
+            "filter_ok" => {
+                let typed = d.input.map(|e| e.text).unwrap_or_default();
+                match core::parse_size(&typed) {
+                    Some(m) => {
+                        self.min_size = Some(m);
+                        self.fill();
+                        self.say(&format!("แสดงเฉพาะโฟลเดอร์ที่ใหญ่อย่างน้อย {} (ค้นหา > ล้างตัวกรอง)", core::size_text(m, Unit::Auto)));
+                    }
+                    None => self.say(&format!("\"{}\" ไม่ใช่ขนาด: พิมพ์เช่น 100 MB หรือ 1.5 GB", typed.trim())),
+                }
+            }
+            "export_ok" => {
+                let typed = d.input.map(|e| e.text).unwrap_or_default();
+                let to = PathBuf::from(typed.trim().trim_matches('"'));
+                match self.export(&to) {
+                    Ok(n) => self.say(&format!("บันทึก {} แถวไว้ที่ {}", core::thousands(n as u64), to.display())),
+                    Err(e) => self.say(&format!("บันทึก {} ไม่ได้: {e}", to.display())),
+                }
+            }
             _ => {}
         }
     }
@@ -708,9 +1057,12 @@ impl Program for Rak {
                     self.toggle_tick(d);
                 }
             }
-            ListHit::Head(1) => self.set_measure(Measure::Size),
-            ListHit::Head(2) => self.set_measure(Measure::Alloc),
-            ListHit::Head(3) => self.set_measure(Measure::Files),
+            ListHit::Head(k) => match self.column_kind(k) {
+                Some(0) => self.set_measure(Measure::Size),
+                Some(1) => self.set_measure(Measure::Alloc),
+                Some(2) => self.set_measure(Measure::Files),
+                _ => {}
+            },
             _ => {}
         }
     }
@@ -732,6 +1084,7 @@ impl Program for Rak {
                 Some(d) if self.open.contains(&d) => self.fold(d, Some(false)),
                 _ => self.to_parent(),
             },
+            Key::Backspace if self.map => self.map_up(),
             Key::Backspace => self.to_parent(),
             Key::Escape => {
                 if let Some(s) = &self.scan {
@@ -739,6 +1092,14 @@ impl Program for Rak {
                 }
             }
             _ => {}
+        }
+    }
+
+    fn pointer(&mut self, p: Pointer) -> bool {
+        const LEFT: u32 = 0x110;
+        match p {
+            Pointer::Down(x, y, LEFT) if self.map => self.press_map(x, y),
+            _ => false,
         }
     }
 

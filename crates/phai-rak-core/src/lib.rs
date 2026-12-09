@@ -750,25 +750,62 @@ pub fn thousands(n: u64) -> String {
 
 /// `bytes` in `unit` (1 KB = 1024 bytes): "64.4 GB", "872.0 KB", "65,934 MB".
 pub fn size_text(bytes: u64, unit: Unit) -> String {
+    size_text_d(bytes, unit, if unit == Unit::Auto { 1 } else { 0 })
+}
+
+/// `bytes` in `unit` with `decimals` places (0 to 3) after the point: "64 GB", "64.42 GB",
+/// "65,934.25 MB".
+pub fn size_text_d(bytes: u64, unit: Unit, decimals: u8) -> String {
+    let d = decimals.min(3) as usize;
+    let with = |v: f64, u: &str| {
+        let s = format!("{v:.d$}");
+        let (whole, part) = s.split_once('.').map(|(a, b)| (a.to_string(), format!(".{b}"))).unwrap_or((s.clone(), String::new()));
+        format!("{}{part} {u}", thousands(whole.parse().unwrap_or(0)))
+    };
     const K: f64 = 1024.0;
     let b = bytes as f64;
-    match unit {
-        Unit::Auto => {
-            let (v, u) = if b >= K * K * K * K {
-                (b / (K * K * K * K), "TB")
-            } else if b >= K * K * K {
-                (b / (K * K * K), "GB")
-            } else if b >= K * K {
-                (b / (K * K), "MB")
-            } else {
-                (b / K, "KB")
-            };
-            format!("{v:.1} {u}")
-        }
-        Unit::Gb => format!("{} GB", thousands((b / (K * K * K)).round() as u64)),
-        Unit::Mb => format!("{} MB", thousands((b / (K * K)).round() as u64)),
-        Unit::Kb => format!("{} KB", thousands((b / K).round() as u64)),
+    if unit == Unit::Auto {
+        let (v, u) = if b >= K * K * K * K {
+            (b / (K * K * K * K), "TB")
+        } else if b >= K * K * K {
+            (b / (K * K * K), "GB")
+        } else if b >= K * K {
+            (b / (K * K), "MB")
+        } else {
+            (b / K, "KB")
+        };
+        return with(v, u);
     }
+    match unit {
+        Unit::Gb => with(b / (K * K * K), "GB"),
+        Unit::Mb => with(b / (K * K), "MB"),
+        _ => with(b / K, "KB"),
+    }
+}
+
+/// `part` of `whole` in percent with `decimals` places; nothing of nothing is 0.
+pub fn percent_text_d(part: u64, whole: u64, decimals: u8) -> String {
+    let d = decimals.min(3) as usize;
+    let v = if whole == 0 { 0.0 } else { part as f64 * 100.0 / whole as f64 };
+    format!("{v:.d$} %")
+}
+
+/// A size typed by a person: "100 MB", "1.5gb", "500k", "2 GB" (1 KB = 1024); a bare number is
+/// bytes. None: not a size.
+pub fn parse_size(s: &str) -> Option<u64> {
+    let s = s.trim().to_ascii_lowercase().replace([',', ' '], "");
+    let split = s.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(s.len());
+    let (n, u) = s.split_at(split);
+    let n: f64 = n.parse().ok()?;
+    let k = match u.trim_end_matches('b') {
+        "" if u.is_empty() || u == "b" => 1.0,
+        "k" => 1024.0,
+        "m" => 1024.0 * 1024.0,
+        "g" => 1024.0 * 1024.0 * 1024.0,
+        "t" => 1024.0f64.powi(4),
+        _ => return None,
+    };
+    (n >= 0.0).then(|| (n * k).round() as u64)
 }
 
 /// `part` of `whole` in percent, one decimal ("45.8 %"); nothing of nothing is 0.

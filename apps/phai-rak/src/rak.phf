@@ -19,6 +19,7 @@ items = [
   { id = "stop", label = "หยุดสแกน (Esc)", glyph = "cancel" },
   { separator = true },
   { id = "open_location", label = "เปิดตำแหน่งใน Explorer", key = "Ctrl+E", glyph = "folder" },
+  { id = "export", label = "ส่งออกเป็น CSV…", key = "Ctrl+S", glyph = "share" },
   { separator = true },
   { id = "close", label = "ปิด", key = "Ctrl+W", glyph = "close" },
 ]
@@ -34,6 +35,17 @@ items = [
 ]
 
 [[menu]]
+label = "find"
+items = [
+  { id = "find", label = "ค้นหาโฟลเดอร์…", key = "Ctrl+F", glyph = "search" },
+  { id = "find_next", label = "ค้นหาถัดไป", key = "F3" },
+  { separator = true },
+  { id = "filter_size", label = "ตัวกรอง: แสดงเฉพาะโฟลเดอร์ที่ใหญ่กว่า…", glyph = "sort" },
+  { id = "hide_empty", label = "ซ่อนโฟลเดอร์ว่าง" },
+  { id = "clear_filter", label = "ล้างตัวกรอง", glyph = "cancel" },
+]
+
+[[menu]]
 label = "view"
 items = [
   { id = "by_alloc", label = "เรียงตามพื้นที่บนดิสก์" },
@@ -44,6 +56,19 @@ items = [
   { id = "unit_gb", label = "หน่วย GB" },
   { id = "unit_mb", label = "หน่วย MB" },
   { id = "unit_kb", label = "หน่วย KB" },
+  { id = "decimals_0", label = "ทศนิยม 0 ตำแหน่ง" },
+  { id = "decimals_1", label = "ทศนิยม 1 ตำแหน่ง" },
+  { id = "decimals_2", label = "ทศนิยม 2 ตำแหน่ง" },
+  { separator = true },
+  { id = "col_size", label = "คอลัมน์ ขนาด" },
+  { id = "col_alloc", label = "คอลัมน์ บนดิสก์" },
+  { id = "col_files", label = "คอลัมน์ ไฟล์" },
+  { id = "col_dirs", label = "คอลัมน์ โฟลเดอร์" },
+  { id = "col_percent", label = "คอลัมน์ % ของโฟลเดอร์แม่" },
+  { id = "col_modified", label = "คอลัมน์ แก้ไขล่าสุด" },
+  { id = "col_note", label = "คอลัมน์ หมายเหตุ" },
+  { separator = true },
+  { id = "treemap", label = "แสดงเป็น treemap", key = "Ctrl+T", glyph = "grid" },
   { separator = true },
   { id = "expand_1", label = "กางหนึ่งชั้น" },
   { id = "expand_2", label = "กางสองชั้น" },
@@ -71,6 +96,7 @@ text = """
 file | ไฟล์
 drive | ไดรฟ์
 delete | ลบ
+find | ค้นหา
 view | มุมมอง
 help | ช่วยเหลือ
 """
@@ -82,6 +108,15 @@ anchor = "left top right"
 kind = "list"
 id = "tree"
 text = "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน"
+bounds = [0, 34, 1100, 618]
+anchor = "all"
+
+# The same folders as tiles, each as large as its share (มุมมอง > แสดงเป็น treemap): a click
+# chooses one, a double click goes into it, Backspace back out.
+[[control]]
+kind = "panel"
+id = "map"
+class = "treemap"
 bounds = [0, 34, 1100, 618]
 anchor = "all"
 
