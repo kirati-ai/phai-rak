@@ -132,3 +132,28 @@ fn what_if_cancelled_or_not_there() {
     assert_eq!(r.ticked.len(), 1, "the scan before stays");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// Every row of every menu does something (none falls through unheard), before and after a scan.
+#[test]
+fn every_menu_row_is_heard() {
+    let root = place("menus");
+    file(&root.join("a/b/c"), 10);
+    let ids: Vec<String> = ["file", "delete", "view", "help"].iter().flat_map(|m| crate::rak_ui::menu_named(m, false).unwrap()).filter(|i| !i.id.is_empty()).map(|i| i.id).collect();
+    assert!(ids.len() >= 25, "{ids:?}");
+    let handled = include_str!("../rak.rs");
+    for id in &ids {
+        assert!(handled.contains(&format!("\"{id}\"")), "{id} has no answer in rak.rs");
+    }
+    let mut empty = Rak::new();
+    let mut r = scanned(&root);
+    for id in ids.iter().filter(|i| !matches!(i.as_str(), "close" | "open_location" | "rescan" | "stop")) {
+        empty.menu(id);
+        r.menu(id);
+        r.live_mut().dialog = None;
+    }
+    r.menu("theme_dark");
+    assert_eq!(r.live().theme, Theme::DARK);
+    assert!(r.menu_named("view").unwrap().iter().any(|m| m.id == "theme_dark" && m.checked), "the theme in force is marked");
+    assert!(!r.menu_named("drive").unwrap().is_empty(), "this machine's drives");
+    let _ = fs::remove_dir_all(&root);
+}

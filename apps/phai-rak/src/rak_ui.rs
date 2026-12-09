@@ -148,6 +148,10 @@ pub fn menu_view_in(table: Option<phai_surface::words::Table>) -> Vec<phai_surfa
         MenuItem::new("expand_2", word(table, "menu.view.expand_2", "กางสองชั้น")).icon("").keys(""),
         MenuItem::new("collapse_all", word(table, "menu.view.collapse_all", "พับทั้งหมด")).icon("").keys(""),
         MenuItem::new("up", word(table, "menu.view.up", "ไปโฟลเดอร์แม่ (Backspace)")).icon("up").keys(""),
+        MenuItem::line(),
+        MenuItem::new("theme_light", word(table, "menu.view.theme_light", "ธีมสว่าง")).icon("").keys(""),
+        MenuItem::new("theme_dark", word(table, "menu.view.theme_dark", "ธีมมืด")).icon("").keys(""),
+        MenuItem::new("theme_phai", word(table, "menu.view.theme_phai", "ธีมแก้วมรกต")).icon("").keys(""),
     ]
 }
 

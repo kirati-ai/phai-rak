@@ -49,6 +49,10 @@ items = [
   { id = "expand_2", label = "กางสองชั้น" },
   { id = "collapse_all", label = "พับทั้งหมด" },
   { id = "up", label = "ไปโฟลเดอร์แม่ (Backspace)", glyph = "up" },
+  { separator = true },
+  { id = "theme_light", label = "ธีมสว่าง" },
+  { id = "theme_dark", label = "ธีมมืด" },
+  { id = "theme_phai", label = "ธีมแก้วมรกต" },
 ]
 
 [[menu]]

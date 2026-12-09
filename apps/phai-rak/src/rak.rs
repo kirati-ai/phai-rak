@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::rak_ui::{menu_named, RakEvents, FORM};
 use phai_app::{Key, Order, Program};
 use phai_rak_core::{self as core, Measure, Scan, Tree, Unit, BUILD, DENIED, LINK, NONE, OTHER_DISK, READ};
-use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem, Painter, Rect, Row, View};
+use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem, Painter, Rect, Row, Theme, View};
 
 pub const TREE: &str = "tree";
 /// How often the tree is shown again while a scan reads (its sums and order move).
@@ -68,7 +68,8 @@ impl Default for Rak {
 impl Rak {
     pub fn new() -> Rak {
         let mut r = Rak {
-            live: Live { css: crate::rak_ui::sheet(), focus: Some(TREE.into()), ..Live::default() },
+            // light, as the owner wants it (2026-12-09: "เอา theme แบบสว่างๆ"); มุมมอง changes it
+            live: Live { css: crate::rak_ui::sheet(), focus: Some(TREE.into()), theme: Theme::LIGHT, ..Live::default() },
             scan: None,
             lines: Vec::new(),
             open: HashSet::new(),
@@ -608,6 +609,9 @@ impl Program for Rak {
                 "unit_gb" => self.unit == Unit::Gb,
                 "unit_mb" => self.unit == Unit::Mb,
                 "unit_kb" => self.unit == Unit::Kb,
+                "theme_light" => self.live.theme == Theme::LIGHT,
+                "theme_dark" => self.live.theme == Theme::DARK,
+                "theme_phai" => self.live.theme == Theme::PHAI,
                 _ => false,
             };
         }
@@ -654,6 +658,9 @@ impl Program for Rak {
                 };
                 self.fill();
             }
+            "theme_light" => self.live.theme = Theme::LIGHT,
+            "theme_dark" => self.live.theme = Theme::DARK,
+            "theme_phai" => self.live.theme = Theme::PHAI,
             "expand_1" => self.expand(2),
             "expand_2" => self.expand(3),
             "collapse_all" => self.expand(1),
