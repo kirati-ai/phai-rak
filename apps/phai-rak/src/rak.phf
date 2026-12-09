@@ -112,6 +112,8 @@ anchor = "left top right"
 kind = "list"
 id = "tree"
 text = "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน"
+# words a size smaller than a list's own (the owner, 2026-12-09: "ลด font size ลงอีก")
+font_size = 9
 bounds = [0, 34, 1100, 636]
 anchor = "all"
 

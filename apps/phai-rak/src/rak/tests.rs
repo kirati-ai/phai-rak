@@ -389,3 +389,40 @@ fn the_bar_says_percent_or_size() {
     assert!(cell(&r, "a").ends_with('%'));
     let _ = fs::remove_dir_all(&root);
 }
+
+/// The choices kept and taken back: what is not understood stays as it was; a folder no longer
+/// there is not scanned.
+#[test]
+fn the_choices_are_remembered() {
+    let root = place("remember");
+    file(&root.join("a/x"), 10);
+    let ini = root.join("cfg/phai-rak.ini");
+    let (mut r, folder) = Rak::remembered(ini.clone());
+    assert_eq!(folder, None, "nothing kept yet");
+    r.scan(&root);
+    r.menu("theme_dark");
+    r.menu("by_files");
+    r.menu("unit_mb");
+    r.menu("decimals_2");
+    r.menu("bar_size");
+    r.menu("col_note");
+    r.menu("hide_empty");
+    r.dialog_closed("filter_ok", Dialog { input: Some(Edit::new("1 MB")), ..Dialog::default() });
+    r.closing();
+    let text = fs::read_to_string(&ini).unwrap();
+    assert!(text.contains("theme = dark") && text.contains("hidden_columns = col_note"), "{text}");
+    let (back, folder) = Rak::remembered(ini.clone());
+    assert_eq!(back.live().theme, Theme::DARK);
+    assert_eq!((back.measure, back.unit, back.decimals, back.bar_size, back.hide_empty), (Measure::Files, Unit::Mb, 2, true, true));
+    assert_eq!(back.min_size, Some(1 << 20));
+    assert!(!back.cols[7] && back.cols[0]);
+    assert!(!back.live().lists[TREE].columns.iter().any(|c| c.words == "หมายเหตุ"), "the header follows");
+    assert_eq!(folder.as_deref(), Some(root.as_path()));
+    // nonsense, a folder gone
+    let mut odd = Rak::new();
+    let f = odd.take_settings("theme = rainbow\ndecimals = 9\nunit = parsec\nfolder = Z:\not\there\nno equals sign\n");
+    assert_eq!((odd.live().theme, odd.decimals, odd.unit, f), (Theme::LIGHT, 2, Unit::Auto, None));
+    // tests and pictures keep nothing
+    Rak::new().keep_settings();
+    let _ = fs::remove_dir_all(&root);
+}

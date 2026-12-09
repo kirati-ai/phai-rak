@@ -23,9 +23,14 @@ fn main() {
     let folder = args.iter().enumerate().find(|(i, a)| !a.starts_with("--") && !(*i > 0 && valued.contains(&args[i - 1].as_str()))).map(|(_, a)| PathBuf::from(a));
     let clicks: Vec<(i32, i32)> = args.windows(2).filter(|w| w[0] == "--click").filter_map(|w| w[1].split_once(',').and_then(|(x, y)| Some((x.trim().parse().ok()?, y.trim().parse().ok()?)))).collect();
     phai_surface::desktop::follow();
-    let mut r = rak::Rak::new();
-    if let Some(f) = &folder {
-        r.scan(f);
+    // the window remembers what was chosen (not when drawing a picture: pictures are the same
+    // whoever runs them)
+    let (mut r, last) = match rak::Rak::settings_path().filter(|_| !has("--picture")) {
+        Some(path) => rak::Rak::remembered(path),
+        None => (rak::Rak::new(), None),
+    };
+    if let Some(f) = folder.or(last) {
+        r.scan(&f);
     }
     if let Some(out) = after("--picture") {
         use phai_app::Program;

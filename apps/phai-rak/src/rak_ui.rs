@@ -13,7 +13,7 @@ pub static FORM: Form = Form {
     size: [1100, 700],
     controls: &[
         Control { kind: Kind::Panel, id: "menubar", text: "file | ไฟล์\ndrive | ไดรฟ์\ndelete | ลบ\nfind | ค้นหา\nview | มุมมอง\nhelp | ช่วยเหลือ\n", bounds: [0, 0, 1100, 32], anchor: 7, class: "menubar", image: "", font_size: 0, bold: false, on_click: "" },
-        Control { kind: Kind::List, id: "tree", text: "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน", bounds: [0, 34, 1100, 636], anchor: 15, class: "", image: "", font_size: 0, bold: false, on_click: "" },
+        Control { kind: Kind::List, id: "tree", text: "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน", bounds: [0, 34, 1100, 636], anchor: 15, class: "", image: "", font_size: 9, bold: false, on_click: "" },
         Control { kind: Kind::Panel, id: "map", text: "", bounds: [0, 34, 1100, 636], anchor: 15, class: "treemap", image: "", font_size: 0, bold: false, on_click: "" },
         Control { kind: Kind::Panel, id: "foot_line", text: "", bounds: [0, 670, 1100, 1], anchor: 13, class: "line", image: "", font_size: 0, bold: false, on_click: "" },
         Control { kind: Kind::Label, id: "status", text: "", bounds: [12, 675, 600, 22], anchor: 13, class: "dim", image: "", font_size: 8, bold: false, on_click: "" },

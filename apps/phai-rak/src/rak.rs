@@ -84,6 +84,8 @@ pub struct Rak {
     /// The bar column's words: the size (or files) instead of the share in percent (มุมมอง >
     /// แถบแสดงขนาด; the owner, 2026-12-09: "ให้เลือกได้ ว่าจะเอา percent หรือ size").
     pub bar_size: bool,
+    /// Where the choices are kept between runs ([`Rak::remembered`]); none: not kept (tests).
+    pub settings: Option<PathBuf>,
     /// The build folders the scan found, how many and how much room (worked out once it ends;
     /// none again after a new scan or a delete).
     cleanable: Option<(usize, u64)>,
@@ -134,9 +136,13 @@ impl Rak {
             map_root: 0,
             last_map_click: None,
             bar_size: false,
+            settings: None,
             cleanable: None,
         };
-        r.live.lists.entry(TREE.into()).or_default().view = View::Details;
+        let l = r.live.lists.entry(TREE.into()).or_default();
+        l.view = View::Details;
+        // as the form's font_size, so the list is not copied to be drawn smaller
+        l.font = FORM.controls.iter().find(|c| c.id == TREE).map_or(0.0, |c| c.font_size as f32 * 4.0 / 3.0);
         r.live.hidden.insert(MAP.into());
         r.set_columns();
         r.say_ticked();
@@ -185,6 +191,116 @@ impl Rak {
             }
             l.columns = cols;
             l.sort = sort;
+        }
+    }
+
+    /// The window with the choices of the last run (the owner, 2026-12-09: "ให้จำค่าที่เลือกไว้ด้วย"),
+    /// kept in `path` from now on; the folder it last scanned, if any.
+    pub fn remembered(path: PathBuf) -> (Rak, Option<PathBuf>) {
+        let mut r = Rak::new();
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let folder = r.take_settings(&text);
+        r.settings = Some(path);
+        (r, folder)
+    }
+
+    /// Where the choices are kept: `%APPDATA%\Phai\phai-rak.ini` on Windows,
+    /// `$XDG_CONFIG_HOME/phai/phai-rak.ini` (or `~/.config/...`) elsewhere.
+    pub fn settings_path() -> Option<PathBuf> {
+        let base = if cfg!(windows) {
+            std::env::var_os("APPDATA").map(PathBuf::from)
+        } else {
+            std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        };
+        base.map(|b| b.join(if cfg!(windows) { "Phai" } else { "phai" }).join("phai-rak.ini"))
+    }
+
+    /// The choices as lines `key = value`.
+    pub fn settings_text(&self) -> String {
+        let measure = match self.measure {
+            Measure::Size => "size",
+            Measure::Alloc => "alloc",
+            Measure::Files => "files",
+        };
+        let unit = match self.unit {
+            Unit::Auto => "auto",
+            Unit::Gb => "gb",
+            Unit::Mb => "mb",
+            Unit::Kb => "kb",
+        };
+        let cols: Vec<&str> = COLUMNS.iter().zip(self.cols).filter(|(_, on)| !on).map(|(c, _)| c.0).collect();
+        let mut out = format!(
+            "# รากไผ่: ค่าที่เลือกไว้ (เขียนเองทุกครั้งที่เปลี่ยน)\ntheme = {}\nmeasure = {measure}\nunit = {unit}\ndecimals = {}\nbar = {}\nhide_empty = {}\nmin_size = {}\nhidden_columns = {}\n",
+            self.live.theme.name,
+            self.decimals,
+            if self.bar_size { "size" } else { "percent" },
+            self.hide_empty,
+            self.min_size.unwrap_or(0),
+            cols.join(",")
+        );
+        if let Some(root) = self.root() {
+            out.push_str(&format!("folder = {}\n", root.display()));
+        }
+        out
+    }
+
+    /// Takes the choices from `text` (what is not there or not understood stays as it is); the
+    /// folder last scanned, if it is still there.
+    pub fn take_settings(&mut self, text: &str) -> Option<PathBuf> {
+        let mut folder = None;
+        for line in text.lines() {
+            let Some((k, v)) = line.split_once('=') else { continue };
+            let (k, v) = (k.trim(), v.trim());
+            match k {
+                "theme" => {
+                    if let Some(t) = [Theme::LIGHT, Theme::DARK, Theme::PHAI].into_iter().find(|t| t.name == v) {
+                        self.live.theme = t;
+                    }
+                }
+                "measure" => {
+                    self.measure = match v {
+                        "size" => Measure::Size,
+                        "files" => Measure::Files,
+                        "alloc" => Measure::Alloc,
+                        _ => self.measure,
+                    }
+                }
+                "unit" => {
+                    self.unit = match v {
+                        "auto" => Unit::Auto,
+                        "gb" => Unit::Gb,
+                        "mb" => Unit::Mb,
+                        "kb" => Unit::Kb,
+                        _ => self.unit,
+                    }
+                }
+                "decimals" => self.decimals = v.parse::<u8>().map(|d| d.min(2)).unwrap_or(self.decimals),
+                "bar" => self.bar_size = v == "size",
+                "hide_empty" => self.hide_empty = v == "true",
+                "min_size" => self.min_size = v.parse::<u64>().ok().filter(|&m| m > 0),
+                "hidden_columns" => {
+                    for (k, c) in COLUMNS.iter().enumerate() {
+                        self.cols[k] = !v.split(',').any(|x| x.trim() == c.0);
+                    }
+                }
+                "folder" => folder = Some(PathBuf::from(v)).filter(|p| p.is_dir()),
+                _ => {}
+            }
+        }
+        self.set_columns();
+        folder
+    }
+
+    /// Keeps the choices (when there is somewhere to), quietly: a disk that cannot be written
+    /// to loses only the remembering.
+    pub fn keep_settings(&self) {
+        let Some(path) = &self.settings else { return };
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let text = self.settings_text();
+        if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+            let _ = std::fs::write(path, text);
         }
     }
 
@@ -936,6 +1052,95 @@ fn can_tick(t: &Tree, id: u32) -> bool {
     id != 0 && !t.nodes[id as usize].is(LINK) && !t.nodes[id as usize].is(OTHER_DISK)
 }
 
+impl Rak {
+    fn menu_chosen(&mut self, id: &str) {
+        if let Some(root) = id.strip_prefix("drive:") {
+            return self.scan(Path::new(root));
+        }
+        match id {
+            "choose_folder" => self.ask_folder(),
+            "rescan" => match self.root() {
+                Some(r) => self.scan(&r),
+                None => self.ask_folder(),
+            },
+            "stop" => {
+                if let Some(s) = &self.scan {
+                    s.stop();
+                }
+            }
+            "open_location" => self.open_location(),
+            "close" => self.order = Some(Order::Close),
+            "tick_build" => self.tick_build(),
+            "tick_chosen" => {
+                if let Some(id) = self.chosen_row().and_then(|i| self.dir_at(i)) {
+                    self.toggle_tick(id);
+                }
+            }
+            "untick_all" => {
+                self.ticked.clear();
+                self.fill();
+            }
+            "delete_ticked" => self.ask_delete(),
+            "by_alloc" => self.set_measure(Measure::Alloc),
+            "by_size" => self.set_measure(Measure::Size),
+            "by_files" => self.set_measure(Measure::Files),
+            "unit_auto" | "unit_gb" | "unit_mb" | "unit_kb" => {
+                self.unit = match id {
+                    "unit_gb" => Unit::Gb,
+                    "unit_mb" => Unit::Mb,
+                    "unit_kb" => Unit::Kb,
+                    _ => Unit::Auto,
+                };
+                self.fill();
+            }
+            "export" => self.ask_export(),
+            "find" => self.ask_find(),
+            "find_next" => self.find_next(),
+            "filter_size" => self.ask_filter(),
+            "hide_empty" => {
+                self.hide_empty = !self.hide_empty;
+                self.fill();
+            }
+            "clear_filter" => {
+                self.hide_empty = false;
+                self.min_size = None;
+                self.fill();
+                self.say("ล้างตัวกรองแล้ว แสดงทุกโฟลเดอร์");
+            }
+            "decimals_0" | "decimals_1" | "decimals_2" => {
+                self.decimals = id.as_bytes()[9] - b'0';
+                self.fill();
+            }
+            c if c.starts_with("col_") => {
+                if let Some(k) = COLUMNS.iter().position(|x| x.0 == c) {
+                    self.cols[k] = !self.cols[k];
+                    self.set_columns();
+                    self.fill();
+                }
+            }
+            "bar_percent" | "bar_size" => {
+                self.bar_size = id == "bar_size";
+                self.set_columns();
+                self.fill();
+            }
+            "treemap" => {
+                let on = !self.map;
+                self.show_map(on);
+            }
+            "theme_light" => self.live.theme = Theme::LIGHT,
+            "theme_dark" => self.live.theme = Theme::DARK,
+            "theme_phai" => self.live.theme = Theme::PHAI,
+            "expand_1" => self.expand(2),
+            "expand_2" => self.expand(3),
+            "collapse_all" => self.expand(1),
+            "up" => self.to_parent(),
+            "help" => self.say("ติ๊กช่องในคอลัมน์ ลบ แล้วกด ลบที่ติ๊กไว้ · เว้นวรรค ติ๊ก · ← → พับ/กาง · Backspace ไปโฟลเดอร์แม่ · F5 สแกนใหม่ · Esc หยุด · Ctrl+B ติ๊กโฟลเดอร์ build"),
+            "about" => self.say("รากไผ่: ดูว่าพื้นที่ดิสก์หายไปไหน แล้วลบโฟลเดอร์ที่ไม่ใช้ · ไผ่ดิจิทัล ให้เป็นวิทยาทาน"),
+            _ => {}
+        }
+    }
+}
+
 impl Program for Rak {
     fn form(&self) -> &Form<'static> {
         &FORM
@@ -1026,89 +1231,14 @@ impl Program for Rak {
     }
 
     fn menu(&mut self, id: &str) {
-        if let Some(root) = id.strip_prefix("drive:") {
-            return self.scan(Path::new(root));
-        }
-        match id {
-            "choose_folder" => self.ask_folder(),
-            "rescan" => match self.root() {
-                Some(r) => self.scan(&r),
-                None => self.ask_folder(),
-            },
-            "stop" => {
-                if let Some(s) = &self.scan {
-                    s.stop();
-                }
-            }
-            "open_location" => self.open_location(),
-            "close" => self.order = Some(Order::Close),
-            "tick_build" => self.tick_build(),
-            "tick_chosen" => {
-                if let Some(id) = self.chosen_row().and_then(|i| self.dir_at(i)) {
-                    self.toggle_tick(id);
-                }
-            }
-            "untick_all" => {
-                self.ticked.clear();
-                self.fill();
-            }
-            "delete_ticked" => self.ask_delete(),
-            "by_alloc" => self.set_measure(Measure::Alloc),
-            "by_size" => self.set_measure(Measure::Size),
-            "by_files" => self.set_measure(Measure::Files),
-            "unit_auto" | "unit_gb" | "unit_mb" | "unit_kb" => {
-                self.unit = match id {
-                    "unit_gb" => Unit::Gb,
-                    "unit_mb" => Unit::Mb,
-                    "unit_kb" => Unit::Kb,
-                    _ => Unit::Auto,
-                };
-                self.fill();
-            }
-            "export" => self.ask_export(),
-            "find" => self.ask_find(),
-            "find_next" => self.find_next(),
-            "filter_size" => self.ask_filter(),
-            "hide_empty" => {
-                self.hide_empty = !self.hide_empty;
-                self.fill();
-            }
-            "clear_filter" => {
-                self.hide_empty = false;
-                self.min_size = None;
-                self.fill();
-                self.say("ล้างตัวกรองแล้ว แสดงทุกโฟลเดอร์");
-            }
-            "decimals_0" | "decimals_1" | "decimals_2" => {
-                self.decimals = id.as_bytes()[9] - b'0';
-                self.fill();
-            }
-            c if c.starts_with("col_") => {
-                if let Some(k) = COLUMNS.iter().position(|x| x.0 == c) {
-                    self.cols[k] = !self.cols[k];
-                    self.set_columns();
-                    self.fill();
-                }
-            }
-            "bar_percent" | "bar_size" => {
-                self.bar_size = id == "bar_size";
-                self.set_columns();
-                self.fill();
-            }
-            "treemap" => {
-                let on = !self.map;
-                self.show_map(on);
-            }
-            "theme_light" => self.live.theme = Theme::LIGHT,
-            "theme_dark" => self.live.theme = Theme::DARK,
-            "theme_phai" => self.live.theme = Theme::PHAI,
-            "expand_1" => self.expand(2),
-            "expand_2" => self.expand(3),
-            "collapse_all" => self.expand(1),
-            "up" => self.to_parent(),
-            "help" => self.say("ติ๊กช่องหน้าโฟลเดอร์ที่จะลบ แล้วกด ลบที่ติ๊กไว้ · เว้นวรรค ติ๊ก · ← → พับ/กาง · Backspace ไปโฟลเดอร์แม่ · F5 สแกนใหม่ · Esc หยุด · Ctrl+B ติ๊กโฟลเดอร์ build"),
-            "about" => self.say("รากไผ่: ดูว่าพื้นที่ดิสก์หายไปไหน แล้วลบโฟลเดอร์ที่ไม่ใช้ · ไผ่ดิจิทัล ให้เป็นวิทยาทาน"),
-            _ => {}
+        self.menu_chosen(id);
+        self.keep_settings();
+    }
+
+    fn closing(&mut self) {
+        self.keep_settings();
+        if let Some(s) = &self.scan {
+            s.stop();
         }
     }
 
@@ -1229,11 +1359,6 @@ impl Program for Rak {
         self.order.take()
     }
 
-    fn closing(&mut self) {
-        if let Some(s) = &self.scan {
-            s.stop();
-        }
-    }
 }
 
 #[cfg(test)]
