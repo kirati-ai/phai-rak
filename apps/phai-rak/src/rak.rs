@@ -15,15 +15,18 @@ use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem,
 
 pub const TREE: &str = "tree";
 pub const MAP: &str = "map";
-/// The columns after the name, in their order: (menu id, header, width, right, meter).
-const COLUMNS: [(&str, &str, i32, bool, bool); 7] = [
-    ("col_size", "ขนาด", 96, true, false),
-    ("col_alloc", "บนดิสก์", 96, true, false),
-    ("col_files", "ไฟล์", 86, true, false),
-    ("col_dirs", "โฟลเดอร์", 78, true, false),
-    ("col_percent", "% ของโฟลเดอร์แม่", 128, true, true),
-    ("col_modified", "แก้ไขล่าสุด", 96, false, false),
-    ("col_note", "หมายเหตุ", 150, false, false),
+/// The columns after the name, in their order: (menu id, header, width, right, meter, tick
+/// boxes). The tick boxes after โฟลเดอร์ (the owner, 2026-12-09: "ช่องติ๊ก เอาไปไว้หลัง column
+/// โฟร์เดอร์"); with that column hidden they go back beside each folder's ▸.
+const COLUMNS: [(&str, &str, i32, bool, bool, bool); 8] = [
+    ("col_size", "ขนาด", 96, true, false, false),
+    ("col_alloc", "บนดิสก์", 96, true, false, false),
+    ("col_files", "ไฟล์", 86, true, false, false),
+    ("col_dirs", "โฟลเดอร์", 78, true, false, false),
+    ("col_tick", "ลบ", 48, false, false, true),
+    ("col_percent", "% ของโฟลเดอร์แม่", 128, true, true, false),
+    ("col_modified", "แก้ไขล่าสุด", 96, false, false, false),
+    ("col_note", "หมายเหตุ", 150, false, false, false),
 ];
 /// How often the tree is shown again while a scan reads (its sums and order move).
 const REFILL: Duration = Duration::from_millis(300);
@@ -66,7 +69,7 @@ pub struct Rak {
     /// Places after the point in sizes and shares (มุมมอง > ทศนิยม).
     pub decimals: u8,
     /// Which of [`COLUMNS`] are shown.
-    pub cols: [bool; 7],
+    pub cols: [bool; 8],
     /// Folders with nothing in them left out (ค้นหา > ซ่อนโฟลเดอร์ว่าง).
     pub hide_empty: bool,
     /// Only folders at least this large by the measure (ค้นหา > ตัวกรอง).
@@ -113,7 +116,7 @@ impl Rak {
             said: String::new(),
             area: Rect::new(0, 0, FORM.size[0], FORM.size[1]),
             decimals: 1,
-            cols: [true; 7],
+            cols: [true; 8],
             hide_empty: false,
             min_size: None,
             search: String::new(),
@@ -138,7 +141,7 @@ impl Rak {
             Measure::Alloc => 1,
             Measure::Files => 2,
         };
-        for (k, (_, words, w, right, meter)) in COLUMNS.iter().enumerate() {
+        for (k, (_, words, w, right, meter, tick)) in COLUMNS.iter().enumerate() {
             if !self.cols[k] {
                 continue;
             }
@@ -148,6 +151,9 @@ impl Rak {
             }
             if *meter {
                 c = c.meter();
+            }
+            if *tick {
+                c = c.check();
             }
             if k == by {
                 sort = Some((cols.len(), true));
@@ -257,7 +263,7 @@ impl Rak {
             let whole = t.nodes.get(parent as usize).map(|p| p.value(self.measure)).unwrap_or(v);
             (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, core::percent_text_d(v, whole, dec))
         };
-        let shown = |cells: [String; 7]| -> Vec<String> { cells.into_iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c).collect() };
+        let shown = |cells: [String; 8]| -> Vec<String> { cells.into_iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c).collect() };
         match line {
             Line::Files(id) => {
                 let n = &t.nodes[id as usize];
@@ -266,7 +272,7 @@ impl Rak {
                     .icon("file")
                     .depth(depth)
                     .meter(m)
-                    .cells(shown([size(n.own_size), size(n.own_alloc), core::thousands(n.own_files), String::new(), pct, String::new(), String::new()]))
+                    .cells(shown([size(n.own_size), size(n.own_alloc), core::thousands(n.own_files), String::new(), String::new(), pct, String::new(), String::new()]))
             }
             Line::Dir(id) => {
                 let n = &t.nodes[id as usize];
@@ -293,6 +299,7 @@ impl Rak {
                     size(n.alloc),
                     core::thousands(n.files),
                     core::thousands(n.dirs),
+                    String::new(),
                     pct,
                     core::date_text(n.modified, self.offset),
                     note.to_string(),

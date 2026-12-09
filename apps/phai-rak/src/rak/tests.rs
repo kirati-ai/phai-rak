@@ -200,21 +200,21 @@ fn find_filter_columns_and_decimals() {
 
     // a column away: the header and every row lose it; the header's sort follows
     let cols = |r: &Rak| r.live().lists[TREE].columns.iter().map(|c| c.words.clone()).collect::<Vec<_>>();
-    assert_eq!(cols(&r).len(), 8);
+    assert_eq!(cols(&r).len(), 9);
     r.menu("col_size");
-    assert_eq!(cols(&r).len(), 7);
+    assert_eq!(cols(&r).len(), 8);
     assert!(!cols(&r).contains(&"ขนาด".to_string()));
-    assert!(r.live().lists[TREE].rows.iter().all(|x| x.cells.len() == 6));
+    assert!(r.live().lists[TREE].rows.iter().all(|x| x.cells.len() == 7));
     assert_eq!(r.live().lists[TREE].sort, Some((1, true)), "บนดิสก์ is now the first after the name");
     r.list_part(TREE, ListHit::Head(2));
     assert_eq!(r.measure, Measure::Files, "the header's third is ไฟล์ now");
     r.menu("col_size");
-    assert_eq!(cols(&r).len(), 8);
+    assert_eq!(cols(&r).len(), 9);
     r.menu("decimals_2");
     assert!(r.live().lists[TREE].rows[0].cells[0].contains(".00 KB") || r.live().lists[TREE].rows[0].cells[0].matches('.').count() == 1, "{:?}", r.live().lists[TREE].rows[0].cells);
-    assert!(r.live().lists[TREE].rows[0].cells[4].ends_with(".00 %"), "{:?}", r.live().lists[TREE].rows[0].cells);
+    assert!(r.live().lists[TREE].rows[0].cells[5].ends_with(".00 %"), "{:?}", r.live().lists[TREE].rows[0].cells);
     r.menu("decimals_0");
-    assert_eq!(r.live().lists[TREE].rows[0].cells[4], "100 %");
+    assert_eq!(r.live().lists[TREE].rows[0].cells[5], "100 %");
     let _ = fs::remove_dir_all(&root);
 }
 
@@ -271,5 +271,32 @@ fn the_treemap_goes_in_and_out() {
     assert_eq!(r.map_root, 0, "the root: no further out");
     r.menu("treemap");
     assert!(!r.map && !r.live().hidden.contains(TREE) && r.live().hidden.contains(MAP));
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// The tick boxes in their own column after โฟลเดอร์, a ticked row washed; with that column
+/// hidden the boxes go back beside the fold.
+#[test]
+fn the_tick_column_after_folders() {
+    let root = place("tickcol");
+    file(&root.join("a/x"), 5000);
+    let mut r = scanned(&root);
+    r.expand(2);
+    let l = &r.live().lists[TREE];
+    let words: Vec<&str> = l.columns.iter().map(|c| c.words.as_str()).collect();
+    let k = words.iter().position(|w| *w == "ลบ").unwrap();
+    assert_eq!(words[k - 1], "โฟลเดอร์", "right after โฟลเดอร์: {words:?}");
+    assert!(l.columns[k].check);
+    let area = Rect::new(0, 0, FORM.size[0], FORM.size[1]);
+    let lr = FORM.rect_live(area, r.live(), TREE).unwrap();
+    let col = phai_surface::list::column_rects(lr, l)[k];
+    let a = l.rows.iter().position(|x| x.words == "a").unwrap();
+    let y = lr.y + phai_surface::list::HEAD_H + a as i32 * phai_surface::list::DETAIL_H + 10;
+    assert_eq!(phai_surface::list::hit_part(lr, l, col.x + col.w / 2, y), Some(ListHit::Check(a)));
+    r.list_part(TREE, ListHit::Check(a));
+    assert_eq!(r.live().lists[TREE].rows[a].check, Some(true));
+    r.menu("col_tick");
+    assert!(!r.live().lists[TREE].columns.iter().any(|c| c.check), "hidden: back beside the fold");
+    assert_eq!(r.live().lists[TREE].rows[a].check, Some(true), "still ticked");
     let _ = fs::remove_dir_all(&root);
 }

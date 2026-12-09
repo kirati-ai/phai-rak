@@ -64,6 +64,7 @@ items = [
   { id = "col_alloc", label = "คอลัมน์ บนดิสก์" },
   { id = "col_files", label = "คอลัมน์ ไฟล์" },
   { id = "col_dirs", label = "คอลัมน์ โฟลเดอร์" },
+  { id = "col_tick", label = "คอลัมน์ ช่องติ๊กลบ" },
   { id = "col_percent", label = "คอลัมน์ % ของโฟลเดอร์แม่" },
   { id = "col_modified", label = "คอลัมน์ แก้ไขล่าสุด" },
   { id = "col_note", label = "คอลัมน์ หมายเหตุ" },

@@ -179,6 +179,7 @@ pub fn menu_view_in(table: Option<phai_surface::words::Table>) -> Vec<phai_surfa
         MenuItem::new("col_alloc", word(table, "menu.view.col_alloc", "คอลัมน์ บนดิสก์")).icon("").keys(""),
         MenuItem::new("col_files", word(table, "menu.view.col_files", "คอลัมน์ ไฟล์")).icon("").keys(""),
         MenuItem::new("col_dirs", word(table, "menu.view.col_dirs", "คอลัมน์ โฟลเดอร์")).icon("").keys(""),
+        MenuItem::new("col_tick", word(table, "menu.view.col_tick", "คอลัมน์ ช่องติ๊กลบ")).icon("").keys(""),
         MenuItem::new("col_percent", word(table, "menu.view.col_percent", "คอลัมน์ % ของโฟลเดอร์แม่")).icon("").keys(""),
         MenuItem::new("col_modified", word(table, "menu.view.col_modified", "คอลัมน์ แก้ไขล่าสุด")).icon("").keys(""),
         MenuItem::new("col_note", word(table, "menu.view.col_note", "คอลัมน์ หมายเหตุ")).icon("").keys(""),
