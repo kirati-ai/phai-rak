@@ -81,6 +81,9 @@ pub struct Rak {
     pub map: bool,
     pub map_root: u32,
     last_map_click: Option<(String, Instant)>,
+    /// The bar column's words: the size (or files) instead of the share in percent (มุมมอง >
+    /// แถบแสดงขนาด; the owner, 2026-12-09: "ให้เลือกได้ ว่าจะเอา percent หรือ size").
+    pub bar_size: bool,
     /// The build folders the scan found, how many and how much room (worked out once it ends;
     /// none again after a new scan or a delete).
     cleanable: Option<(usize, u64)>,
@@ -130,6 +133,7 @@ impl Rak {
             map: false,
             map_root: 0,
             last_map_click: None,
+            bar_size: false,
             cleanable: None,
         };
         r.live.lists.entry(TREE.into()).or_default().view = View::Details;
@@ -152,7 +156,8 @@ impl Rak {
             if !self.cols[k] {
                 continue;
             }
-            let mut c = Column::new(*words, *w);
+            let words = if *meter && self.bar_size { "ส่วนของโฟลเดอร์แม่" } else { *words };
+            let mut c = Column::new(words, *w);
             if *right {
                 c = c.right();
             }
@@ -163,7 +168,7 @@ impl Rak {
                 c = c.check();
             }
             // sizes inked by their unit (the owner, 2026-12-09: "แสดงเป็น gb, mb, kb", ใส่สีตามหน่วย)
-            if k < 2 {
+            if k < 2 || (*meter && self.bar_size && self.measure != Measure::Files) {
                 c = c.units();
             }
             if k == by {
@@ -180,6 +185,16 @@ impl Rak {
             }
             l.columns = cols;
             l.sort = sort;
+        }
+    }
+
+    /// The bar column's words for `v` of `whole`: its share in percent, or itself as a size (as
+    /// files when sorted by files).
+    fn bar_words(&self, v: u64, whole: u64) -> String {
+        match (self.bar_size, self.measure) {
+            (false, _) => core::percent_text_d(v, whole, self.decimals),
+            (true, Measure::Files) => format!("{} ไฟล์", core::thousands(v)),
+            (true, _) => core::size_text_d(v, self.unit, self.decimals),
         }
     }
 
@@ -273,7 +288,7 @@ impl Rak {
         let size = |b: u64| core::size_text_d(b, u, dec);
         let share = |v: u64, parent: u32| {
             let whole = t.nodes.get(parent as usize).map(|p| p.value(self.measure)).unwrap_or(v);
-            (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, core::percent_text_d(v, whole, dec))
+            (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, self.bar_words(v, whole))
         };
         let shown = |cells: [String; 8]| -> Vec<String> { cells.into_iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c).collect() };
         match line {
@@ -288,7 +303,7 @@ impl Rak {
             }
             Line::Dir(id) => {
                 let n = &t.nodes[id as usize];
-                let (m, pct) = if id == 0 { (1.0, core::percent_text_d(1, 1, dec)) } else { share(n.value(self.measure), n.parent) };
+                let (m, pct) = if id == 0 { (1.0, self.bar_words(n.value(self.measure), n.value(self.measure))) } else { share(n.value(self.measure), n.parent) };
                 let note = if n.is(LINK) {
                     "ลิงก์ (ไม่ได้ตามเข้าไป)"
                 } else if n.is(OTHER_DISK) {
@@ -998,6 +1013,8 @@ impl Program for Rak {
                 "hide_empty" => self.hide_empty,
                 "filter_size" => self.min_size.is_some(),
                 "treemap" => self.map,
+                "bar_percent" => !self.bar_size,
+                "bar_size" => self.bar_size,
                 c if c.starts_with("col_") => COLUMNS.iter().position(|x| x.0 == c).is_some_and(|k| self.cols[k]),
                 "theme_light" => self.live.theme == Theme::LIGHT,
                 "theme_dark" => self.live.theme == Theme::DARK,
@@ -1072,6 +1089,11 @@ impl Program for Rak {
                     self.set_columns();
                     self.fill();
                 }
+            }
+            "bar_percent" | "bar_size" => {
+                self.bar_size = id == "bar_size";
+                self.set_columns();
+                self.fill();
             }
             "treemap" => {
                 let on = !self.map;

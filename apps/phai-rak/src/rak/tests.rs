@@ -361,3 +361,31 @@ fn frame_time() {
         time(&mut r, &format!("without {id} too"));
     }
 }
+
+/// The bar column says the share in percent or the size itself, as chosen; the bar stays the share.
+#[test]
+fn the_bar_says_percent_or_size() {
+    let root = place("bar");
+    file(&root.join("a/x"), 300_000);
+    file(&root.join("b/y"), 100_000);
+    let mut r = scanned(&root);
+    r.expand(2);
+    let k = |r: &Rak| r.live().lists[TREE].columns.iter().position(|c| c.meter).unwrap();
+    let cell = |r: &Rak, name: &str| {
+        let l = &r.live().lists[TREE];
+        l.rows.iter().find(|x| x.words == name).unwrap().cells[k(r) - 1].clone()
+    };
+    assert!(cell(&r, "a").ends_with('%'), "{}", cell(&r, "a"));
+    let bar = r.live().lists[TREE].rows.iter().find(|x| x.words == "a").unwrap().meter;
+    r.menu("bar_size");
+    assert!(cell(&r, "a").ends_with("KB"), "{}", cell(&r, "a"));
+    assert_eq!(r.live().lists[TREE].columns[k(&r)].words, "ส่วนของโฟลเดอร์แม่");
+    assert!(r.live().lists[TREE].columns[k(&r)].units, "inked by unit too");
+    assert_eq!(r.live().lists[TREE].rows.iter().find(|x| x.words == "a").unwrap().meter, bar, "the bar still the share");
+    r.set_measure(Measure::Files);
+    assert_eq!(cell(&r, "a"), "1 ไฟล์");
+    r.set_measure(Measure::Alloc);
+    r.menu("bar_percent");
+    assert!(cell(&r, "a").ends_with('%'));
+    let _ = fs::remove_dir_all(&root);
+}
