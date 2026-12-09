@@ -20,14 +20,15 @@ pub const MAP: &str = "map";
 const SHOWN: [bool; 8] = [true, true, true, true, true, false, true, true];
 
 /// The columns after the name, in their order: (menu id, header, width, right, meter, tick
-/// boxes). The tick boxes after โฟลเดอร์ (the owner, 2026-12-09: "ช่องติ๊ก เอาไปไว้หลัง column
-/// โฟร์เดอร์"); with that column hidden they go back beside each folder's ▸.
+/// boxes). The tick boxes right after ขนาด (the owner, 2026-12-09: "ช่องติ๊ก เอาไมาไว้ ถัดจาก
+/// ขนาด"); with that column hidden they go back beside each folder's ▸. Kept in this order:
+/// `set_columns`' measure index, the header's sort and the rows' cells follow it.
 const COLUMNS: [(&str, &str, i32, bool, bool, bool); 8] = [
     ("col_size", "ขนาด", 110, true, false, false),
+    ("col_tick", "ลบ", 48, false, false, true),
     ("col_alloc", "บนดิสก์", 110, true, false, false),
     ("col_files", "ไฟล์", 86, true, false, false),
     ("col_dirs", "โฟลเดอร์", 78, true, false, false),
-    ("col_tick", "ลบ", 48, false, false, true),
     ("col_percent", "% ของโฟลเดอร์แม่", 128, true, true, false),
     ("col_modified", "แก้ไขล่าสุด", 96, false, false, false),
     ("col_note", "หมายเหตุ", 150, false, false, false),
@@ -159,8 +160,8 @@ impl Rak {
         let mut sort = None;
         let by = match self.measure {
             Measure::Size => 0,
-            Measure::Alloc => 1,
-            Measure::Files => 2,
+            Measure::Alloc => 2,
+            Measure::Files => 3,
         };
         for (k, (_, words, w, right, meter, tick)) in COLUMNS.iter().enumerate() {
             if !self.cols[k] {
@@ -180,7 +181,7 @@ impl Rak {
                 c = c.check();
             }
             // sizes inked by their unit (the owner, 2026-12-09: "แสดงเป็น gb, mb, kb", ใส่สีตามหน่วย)
-            if k < 2 || (*meter && self.bar_size && self.measure != Measure::Files) {
+            if k == 0 || k == 2 || (*meter && self.bar_size && self.measure != Measure::Files) {
                 c = c.units();
             }
             if k == by {
@@ -427,7 +428,7 @@ impl Rak {
                     .icon("file")
                     .depth(depth)
                     .meter(m)
-                    .cells(shown([size(n.own_size), size(n.own_alloc), core::thousands(n.own_files), String::new(), String::new(), pct, String::new(), String::new()]))
+                    .cells(shown([size(n.own_size), String::new(), size(n.own_alloc), core::thousands(n.own_files), String::new(), pct, String::new(), String::new()]))
             }
             Line::Dir(id) => {
                 let n = &t.nodes[id as usize];
@@ -451,10 +452,10 @@ impl Rak {
                 };
                 let mut r = Row::new(format!("d{id}"), n.name.to_string()).icon(if id == 0 { "disk" } else { "folder" }).depth(depth).meter(m).cells(shown([
                     size(n.size),
+                    String::new(),
                     size(n.alloc),
                     core::thousands(n.files),
                     core::thousands(n.dirs),
-                    String::new(),
                     pct,
                     core::date_text(n.modified, self.offset),
                     note.to_string(),
@@ -1319,8 +1320,8 @@ impl Program for Rak {
             }
             ListHit::Head(k) => match self.column_kind(k) {
                 Some(0) => self.set_measure(Measure::Size),
-                Some(1) => self.set_measure(Measure::Alloc),
-                Some(2) => self.set_measure(Measure::Files),
+                Some(2) => self.set_measure(Measure::Alloc),
+                Some(3) => self.set_measure(Measure::Files),
                 _ => {}
             },
             _ => {}

@@ -206,9 +206,9 @@ fn find_filter_columns_and_decimals() {
     assert_eq!(cols(&r).len(), 8);
     assert!(!cols(&r).contains(&"ขนาด".to_string()));
     assert!(r.live().lists[TREE].rows.iter().all(|x| x.cells.len() == 7));
-    assert_eq!(r.live().lists[TREE].sort, Some((1, true)), "บนดิสก์ is now the first after the name");
-    r.list_part(TREE, ListHit::Head(2));
-    assert_eq!(r.measure, Measure::Files, "the header's third is ไฟล์ now");
+    assert_eq!(r.live().lists[TREE].sort, Some((2, true)), "บนดิสก์ now after the name and ลบ");
+    r.list_part(TREE, ListHit::Head(3));
+    assert_eq!(r.measure, Measure::Files, "after ชื่อ, ลบ, บนดิสก์: ไฟล์");
     r.menu("col_size");
     assert_eq!(cols(&r).len(), 9);
     r.menu("decimals_2");
@@ -278,7 +278,7 @@ fn the_treemap_goes_in_and_out() {
 /// The tick boxes in their own column after โฟลเดอร์, a ticked row washed; with that column
 /// hidden the boxes go back beside the fold.
 #[test]
-fn the_tick_column_after_folders() {
+fn the_tick_column_after_size() {
     let root = place("tickcol");
     file(&root.join("a/x"), 5000);
     let mut r = scanned(&root);
@@ -286,7 +286,7 @@ fn the_tick_column_after_folders() {
     let l = &r.live().lists[TREE];
     let words: Vec<&str> = l.columns.iter().map(|c| c.words.as_str()).collect();
     let k = words.iter().position(|w| *w == "ลบ").unwrap();
-    assert_eq!(words[k - 1], "โฟลเดอร์", "right after โฟลเดอร์: {words:?}");
+    assert_eq!(words[k - 1], "ขนาด", "right after ขนาด: {words:?}");
     assert!(l.columns[k].check);
     let area = Rect::new(0, 0, FORM.size[0], FORM.size[1]);
     let lr = FORM.rect_live(area, r.live(), TREE).unwrap();
@@ -412,7 +412,7 @@ fn the_choices_are_remembered() {
     r.dialog_closed("filter_ok", Dialog { input: Some(Edit::new("1 MB")), ..Dialog::default() });
     r.closing();
     let text = fs::read_to_string(&ini).unwrap();
-    assert!(text.contains("theme = dark") && text.contains("columns = col_size,col_alloc,col_files,col_dirs,col_tick,col_modified
+    assert!(text.contains("theme = dark") && text.contains("columns = col_size,col_tick,col_alloc,col_files,col_dirs,col_modified
 "), "{text}");
     let (back, folder) = Rak::remembered(ini.clone());
     assert_eq!(back.live().theme, Theme::DARK);
