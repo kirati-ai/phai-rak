@@ -446,3 +446,21 @@ fn the_bar_behind_the_sorted_column() {
     assert!(meters(&r).is_empty(), "its column hidden: no bar");
     let _ = fs::remove_dir_all(&root);
 }
+
+/// A longer bar is a larger folder, wherever it is in the tree (bars are shares of everything
+/// scanned; a folder's bar never longer than its parent's).
+#[test]
+fn a_longer_bar_is_a_larger_folder() {
+    let root = place("bars");
+    file(&root.join("big/inner/x"), 300_000);
+    file(&root.join("big/y"), 10_000);
+    file(&root.join("other/z"), 400_000);
+    let mut r = scanned(&root);
+    r.expand(3);
+    let l = &r.live().lists[TREE];
+    let bar = |name: &str| l.rows.iter().find(|x| x.words == name).unwrap().meter.unwrap();
+    assert!(bar("inner") < bar("big"), "a folder's bar never longer than its parent's");
+    assert!(bar("other") > bar("big"), "larger, longer");
+    assert!((bar("other") + bar("big") - 1.0).abs() < 0.05);
+    let _ = fs::remove_dir_all(&root);
+}

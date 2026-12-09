@@ -410,9 +410,13 @@ impl Rak {
     fn row(&self, t: &Tree, line: Line, depth: u16, ended: bool) -> Row {
         let (u, dec) = (self.unit, self.decimals);
         let size = |b: u64| core::size_text_d(b, u, dec);
+        // the bar: the share of everything scanned, so a longer bar is always a larger folder (the
+        // owner, 2026-12-09: "14gb มากกว่า 23 gb ได้ยังไง": the share of the parent made a 14.7 GB
+        // folder's bar longer than its 22.3 GB parent's); the words: the share of the parent
+        let all = t.nodes.first().map(|n| n.value(self.measure)).unwrap_or(0);
         let share = |v: u64, parent: u32| {
             let whole = t.nodes.get(parent as usize).map(|p| p.value(self.measure)).unwrap_or(v);
-            (if whole == 0 { 0.0 } else { v as f32 / whole as f32 }, self.bar_words(v, whole))
+            (if all == 0 { 0.0 } else { v as f32 / all as f32 }, self.bar_words(v, whole))
         };
         let shown = |cells: [String; 8]| -> Vec<String> { cells.into_iter().zip(self.cols).filter(|(_, on)| *on).map(|(c, _)| c).collect() };
         match line {
