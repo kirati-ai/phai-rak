@@ -162,6 +162,10 @@ impl Rak {
             if *tick {
                 c = c.check();
             }
+            // sizes inked by their unit (the owner, 2026-12-09: "แสดงเป็น gb, mb, kb", ใส่สีตามหน่วย)
+            if k < 2 {
+                c = c.units();
+            }
             if k == by {
                 sort = Some((cols.len(), true));
             }

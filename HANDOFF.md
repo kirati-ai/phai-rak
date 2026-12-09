@@ -35,6 +35,8 @@
   เปิดเมนูมุมมองวาดเฟรมละ 194 ms (release 16 ms) แก้ด้วย `[profile.dev.package."*"] opt-level = 2` เหลือ 27 ms; วัดซ้ำด้วย
   `cargo test -p phai-rak frame_time -- --ignored --nocapture` (dev-dependency phai-display เพื่อวาดแบบหน้าต่างจริง)
 
+- ขนาดลงสีตามหน่วย (เจ้านาย: "แสดงเป็น gb, mb, kb" → ใส่สีตามหน่วย): คอลัมน์ ขนาด และ บนดิสก์ ใช้ `Column::units()` ของ Studio: GB หนา MB ปกติ KB จาง (`shots/rak-units.png`)
+
 ## ทดสอบแล้ว
 - `cargo test` : core 5 ข้อ (ต้นไม้ ผลรวม build folder path ยาวเกิน 260 ชื่อไทย junction ย้อนกลับ 2,000 โฟลเดอร์ หยุดกลางทาง
   ลบ read-only ลิงก์ไม่โดนลบ), หน้าต่าง 9 ข้อ (ทุกแถวของเมนูมีคำตอบ, เรียง ติ๊ก ติ๊กซ้อน Space build ลบจริงแล้วต้นไม้ตาม ยกเลิกไม่ลบ,
