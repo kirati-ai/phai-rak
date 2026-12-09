@@ -1,0 +1,18 @@
+# รากไผ่ (Rak Phai): where a disk's room has gone, folder by folder, as a tree (made with Phai Studio).
+# crates/phai-rak-core scans (no window, no Windows: Phai OS too); apps/phai-rak is the window.
+[workspace]
+resolver = "2"
+members = ["crates/phai-rak-core", "apps/phai-rak"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+authors = ["Monrak Net (Kirati Kittikhun)"]
+license = "MIT"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

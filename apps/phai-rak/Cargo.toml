@@ -1,0 +1,19 @@
+[package]
+name = "phai-rak"
+description = "รากไผ่ (Rak Phai): where a disk's room has gone; its window a Phai Studio form (rak.phf) run by phai-app"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+phai-rak-core = { path = "../../crates/phai-rak-core" }
+# The window: a Phai Studio form for Phai OS (platform = "phai"), run as a window of its own on
+# Windows and on Phai Desktop. Used by path, never edited from here.
+phai-app = { path = "../../../phai-os/crates/phai-app" }
+phai-surface = { path = "../../../phai-studio/crates/phai-surface" }
+
+[[bin]]
+name = "phai-rak"
+path = "src/main.rs"

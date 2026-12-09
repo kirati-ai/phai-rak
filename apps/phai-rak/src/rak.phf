@@ -1,0 +1,109 @@
+# รากไผ่ (phai-rak): where a disk's room has gone, a form for Phai OS designed in Phai Studio;
+# Studio writes rak_ui.rs. A small menu bar holds every command (the owner, 2026-12-09: "ไม่เอา
+# ribbon", "เอาไปอยู่ที่ menubar ได้"); the folders as a tree, each with a tick box to delete it
+# (the owner: "mark folder ที่จะลบได้ และมีช่องให้ติ๊กว่า จะลบไหม", what people want most); the row
+# at the foot says what is ticked and holds the button that deletes it.
+format = 1
+
+[form]
+name = "Rak"
+title = "รากไผ่"
+size = [1100, 700]
+platform = "phai"
+
+[[menu]]
+label = "file"
+items = [
+  { id = "choose_folder", label = "เลือกโฟลเดอร์…", key = "Ctrl+O", glyph = "folder" },
+  { id = "rescan", label = "สแกนใหม่", key = "F5", glyph = "update" },
+  { id = "stop", label = "หยุดสแกน (Esc)", glyph = "cancel" },
+  { separator = true },
+  { id = "open_location", label = "เปิดตำแหน่งใน Explorer", key = "Ctrl+E", glyph = "folder" },
+  { separator = true },
+  { id = "close", label = "ปิด", key = "Ctrl+W", glyph = "close" },
+]
+
+[[menu]]
+label = "delete"
+items = [
+  { id = "tick_build", label = "ติ๊กโฟลเดอร์ build ทั้งหมด (ล้างได้)", key = "Ctrl+B", glyph = "ok" },
+  { id = "tick_chosen", label = "ติ๊ก/เลิกติ๊กแถวที่เลือก (เว้นวรรค)" },
+  { id = "untick_all", label = "เลิกติ๊กทั้งหมด", glyph = "cancel" },
+  { separator = true },
+  { id = "delete_ticked", label = "ลบโฟลเดอร์ที่ติ๊กไว้…", key = "Shift+Delete", glyph = "delete" },
+]
+
+[[menu]]
+label = "view"
+items = [
+  { id = "by_alloc", label = "เรียงตามพื้นที่บนดิสก์" },
+  { id = "by_size", label = "เรียงตามขนาดไฟล์" },
+  { id = "by_files", label = "เรียงตามจำนวนไฟล์" },
+  { separator = true },
+  { id = "unit_auto", label = "หน่วยอัตโนมัติ" },
+  { id = "unit_gb", label = "หน่วย GB" },
+  { id = "unit_mb", label = "หน่วย MB" },
+  { id = "unit_kb", label = "หน่วย KB" },
+  { separator = true },
+  { id = "expand_1", label = "กางหนึ่งชั้น" },
+  { id = "expand_2", label = "กางสองชั้น" },
+  { id = "collapse_all", label = "พับทั้งหมด" },
+  { id = "up", label = "ไปโฟลเดอร์แม่ (Backspace)", glyph = "up" },
+]
+
+[[menu]]
+label = "help"
+items = [
+  { id = "help", label = "วิธีใช้", key = "F1", glyph = "help" },
+  { id = "about", label = "เกี่ยวกับรากไผ่" },
+]
+
+# The drives are the program's (menu_named("drive")): one row a disk of this machine.
+[[control]]
+kind = "panel"
+id = "menubar"
+class = "menubar"
+text = """
+file | ไฟล์
+drive | ไดรฟ์
+delete | ลบ
+view | มุมมอง
+help | ช่วยเหลือ
+"""
+bounds = [0, 0, 1100, 32]
+anchor = "left top right"
+
+# Every folder under the one scanned, the largest first, each with its tick box.
+[[control]]
+kind = "list"
+id = "tree"
+text = "เลือกไดรฟ์หรือโฟลเดอร์จากเมนู ไฟล์ หรือ ไดรฟ์ เพื่อเริ่มสแกน"
+bounds = [0, 34, 1100, 618]
+anchor = "all"
+
+# The foot: what รากไผ่ says (the disk's free room, how far the scan is), what is ticked and the
+# button that deletes it.
+[[control]]
+kind = "label"
+id = "status"
+class = "dim"
+font_size = 9
+bounds = [12, 662, 560, 26]
+anchor = "left bottom right"
+
+[[control]]
+kind = "label"
+id = "ticked"
+class = "right"
+bounds = [580, 662, 330, 26]
+anchor = "right bottom"
+
+[[control]]
+kind = "button"
+id = "delete_button"
+text = "ลบที่ติ๊กไว้"
+class = "primary"
+image = "delete"
+bounds = [920, 658, 168, 34]
+anchor = "right bottom"
+on_click = "delete_clicked"

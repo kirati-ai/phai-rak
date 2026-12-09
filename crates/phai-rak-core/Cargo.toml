@@ -1,0 +1,8 @@
+[package]
+name = "phai-rak-core"
+description = "รากไผ่'s scanner: a folder read by many threads into a tree of folders with their sizes, space on the disk, files and folders, newest change; no window, no dependency"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+authors.workspace = true
+license.workspace = true
