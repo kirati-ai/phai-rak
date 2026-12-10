@@ -4,6 +4,11 @@
 
 > ตอบเจ้านายเป็นภาษาไทย เรียก "เจ้านาย" · อ่าน D:\Project.Rust\CLAUDE.md ก่อน
 
+## 2026-12-10: phai-app ย้ายเข้า phai-ui (session ของ Studio)
+หน้าต่างของรากไผ่ตอนนี้มาจาก `phai_ui::drawn` (phai-app เดิม รวมเข้า phai-ui ของ Studio ตามคำเจ้านาย "น่าจะรวมกันได้ ชื่อ phai-ui",
+"ฉันอยากให้ phai-ui รองรับทั้ง windows และ linux") Cargo.toml: `phai-ui` feature `drawn`; ในโค้ด `phai_ui::drawn::` แทน `phai_app::`
+build และเทสต์ผ่านบน Windows (commit c47bfaa) แผน: phai-studio/docs/phai-ui-merge.md
+
 ## มันคืออะไร
 ดูว่าพื้นที่ดิสก์หายไปไหน เป็นต้นไม้ของโฟลเดอร์ เรียงจากใหญ่สุด แล้ว **ติ๊กโฟลเดอร์ที่จะลบ** แล้วลบ (เจ้านาย 2026-12-09:
 "mark folder ที่จะลบได้ และมีช่องให้ติ๊กว่า จะลบไหม ... นั่นคือ point ที่ user ต้องการที่สุด"; "ไม่เอา ribbon ดีกว่า เอา menubar";
@@ -60,7 +65,8 @@
   รูปเก่าที่เห็น D:\Project.Rust ลบออกจากทุก commit แล้ว
 
 - ตัวติดตั้ง (เจ้านาย: "ทำตัวติดตั้งไว้ใน github ด้วยน่าจะดี"): ทำด้วย Publish ของ Studio
-  (`phai-studio.exe apps\phai-rak\srcak.phf --publishtest` จาก phai-studio รุ่น release ที่มี phai-setup.exe ข้างกัน;
+  (`phai-studio.exe apps\phai-rak\src
+ak.phf --publishtest` จาก phai-studio รุ่น release ที่มี phai-setup.exe ข้างกัน;
   ค่าอยู่ใน `apps/phai-rak/phai-publish.txt`) ออกที่ `apps/phai-rak/publish/` (ไม่เก็บใน git);
   GitHub Release v0.1.0: `PhaiRak-0.1.0-setup.exe` (7.3 MB) และ `PhaiRak-0.1.0-portable.exe` (4.3 MB) ตั้งชื่อเป็นอังกฤษเพราะชื่อไทยใน asset เพี้ยน;
   ลองแล้วในเครื่องนี้: `/S /D=... /NOSHORTCUTS /NOREG` ติดตั้งได้ ตัวที่ติดตั้งเปิดและสแกนได้ `uninstall.exe /uninstall /S` ลบออกหมด;
