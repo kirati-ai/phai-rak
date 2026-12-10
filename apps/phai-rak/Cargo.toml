@@ -16,7 +16,7 @@ icon = "art/phai-rak.ico"
 phai-rak-core = { path = "../../crates/phai-rak-core" }
 # The window: a Phai Studio form for Phai OS (platform = "phai"), run as a window of its own on
 # Windows and on Phai Desktop. Used by path, never edited from here.
-phai-app = { path = "../../../phai-os/crates/phai-app" }
+phai-ui = { path = "../../../phai-studio/crates/phai-ui", default-features = false, features = ["drawn"] }
 phai-surface = { path = "../../../phai-studio/crates/phai-surface" }
 
 [[bin]]

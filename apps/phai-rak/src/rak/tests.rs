@@ -344,17 +344,17 @@ fn frame_time() {
     r.tick();
     r.expand(2);
     let mut c = phai_display::canvas::Canvas::new(1100, 700);
-    let mut look = phai_app::new_look();
+    let mut look = phai_ui::drawn::new_look();
     let mut time = |r: &mut Rak, what: &str| {
-        phai_app::render(&mut c, &mut look, r, None);
+        phai_ui::drawn::render(&mut c, &mut look, r, None);
         let a = Instant::now();
         for _ in 0..5 {
-            phai_app::render(&mut c, &mut look, r, None);
+            phai_ui::drawn::render(&mut c, &mut look, r, None);
         }
         eprintln!("{what}: {:?} a frame", a.elapsed() / 5);
     };
     time(&mut r, "all");
-    r.live_mut().menu = phai_app::Program::menu_named(&r, "view").map(|items| phai_surface::Menu::from_bar(items, "view", Rect::new(220, 0, 60, 32)));
+    r.live_mut().menu = phai_ui::drawn::Program::menu_named(&r, "view").map(|items| phai_surface::Menu::from_bar(items, "view", Rect::new(220, 0, 60, 32)));
     time(&mut r, "view menu open");
     r.live_mut().menu = None;
     for id in ["tree", "menubar", "status", "ticked", "delete_button", "suggest_button", "foot_line"] {

@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use crate::rak_ui::{menu_named, RakEvents, FORM};
-use phai_app::{Key, Order, Pointer, Program};
+use phai_ui::drawn::{Key, Order, Pointer, Program};
 use phai_rak_core::{self as core, Measure, Scan, Tree, Unit, BUILD, DENIED, LINK, NONE, OTHER_DISK, READ};
 use phai_surface::treemap::{self, Map, Tile};
 use phai_surface::{Column, Control, Dialog, Edit, Form, ListHit, Live, MenuItem, Painter, Rect, Row, Theme, View};

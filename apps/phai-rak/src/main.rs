@@ -33,7 +33,7 @@ fn main() {
         r.scan(&f);
     }
     if let Some(out) = after("--picture") {
-        use phai_app::Program;
+        use phai_ui::drawn::Program;
         if let Some(scan) = &r.scan {
             while scan.ended().is_none() {
                 std::thread::sleep(std::time::Duration::from_millis(50));
@@ -47,25 +47,25 @@ fn main() {
             r.tick_build();
         }
         if has("--bar-size") {
-            phai_app::Program::menu(&mut r, "bar_size");
+            phai_ui::drawn::Program::menu(&mut r, "bar_size");
         }
         // `--menu ID` (any number): menu items chosen before the picture, e.g. theme_dark
         for id in args.windows(2).filter(|w| w[0] == "--menu").map(|w| w[1].clone()) {
-            phai_app::Program::menu(&mut r, &id);
+            phai_ui::drawn::Program::menu(&mut r, &id);
         }
         if has("--treemap") {
             r.show_map(true);
         }
         if let Some(s) = after("--scale").and_then(|s| s.parse::<f32>().ok()) {
-            phai_app::set_scale(s);
+            phai_ui::drawn::set_scale(s);
         }
-        let _ = phai_app::picture_scaled(&mut r, None);
+        let _ = phai_ui::drawn::picture_scaled(&mut r, None);
         for (x, y) in &clicks {
-            phai_app::click(&mut r, *x, *y);
-            let _ = phai_app::picture_scaled(&mut r, None);
+            phai_ui::drawn::click(&mut r, *x, *y);
+            let _ = phai_ui::drawn::picture_scaled(&mut r, None);
         }
-        let c = phai_app::picture_scaled(&mut r, None);
-        if let Err(e) = phai_app::save_png(&c, Path::new(&out)) {
+        let c = phai_ui::drawn::picture_scaled(&mut r, None);
+        if let Err(e) = phai_ui::drawn::save_png(&c, Path::new(&out)) {
             eprintln!("phai-rak: {out}: {e}");
             std::process::exit(1);
         }
@@ -73,9 +73,9 @@ fn main() {
     }
     #[cfg(any(unix, windows))]
     {
-        use phai_app::Program;
+        use phai_ui::drawn::Program;
         let title = r.form().title.to_string();
-        if let Err(e) = phai_app::run(&title, "phai-rak", &mut r) {
+        if let Err(e) = phai_ui::drawn::run(&title, "phai-rak", &mut r) {
             eprintln!("phai-rak: {e}");
             std::process::exit(1);
         }
