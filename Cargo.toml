@@ -8,7 +8,7 @@ members = ["crates/phai-rak-core", "apps/phai-rak"]
 version = "0.1.0"
 edition = "2021"
 publish = false
-authors = ["Monrak Net (Kirati Kittikhun)"]
+authors = ["Phai Family by Monrak Net (Kirati Kittikhun)"]
 license = "MIT"
 
 [profile.release]

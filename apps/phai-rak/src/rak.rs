@@ -1055,7 +1055,7 @@ impl Rak {
 ดูว่าพื้นที่ดิสก์หายไปไหน แล้วติ๊กลบโฟลเดอร์ที่ไม่ใช้
 
 สร้างด้วย Phai Studio · phai-studio.monrak.net
-Copyright (c) 2026 Monrak Net (Kirati Kittikhun)
+Copyright (c) 2026 Phai Family by Monrak Net (Kirati Kittikhun)
 รากไผ่ใช้ได้ฟรีทุกงาน สัญญาอนุญาต MIT
 ไผ่ดิจิทัล ให้เป็นวิทยาทาน",
             env!("CARGO_PKG_VERSION")

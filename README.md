@@ -127,4 +127,4 @@ Download: [Releases](https://github.com/kirati-ai/phai-rak/releases/latest) (a s
 
 Build: clone `phai-rak`, `phai-studio` and `phai-os` side by side, then `cargo build --release` in `phai-rak`.
 
-**MIT licensed.** Use it, change it, build on it and ship it, free. Copyright (c) 2026 Monrak Net (Kirati Kittikhun).
+**MIT licensed.** Use it, change it, build on it and ship it, free. Copyright (c) 2026 Phai Family by Monrak Net (Kirati Kittikhun).
